@@ -1,8 +1,10 @@
 # Sheet Arcade
 
-## [下載認真上班小工具](https://github.com/ogoo2997/Sheet-Arcade/raw/refs/heads/main/index.html)
+## [下載認真上班小工具](https://github.com/ogoo2997/Sheet-Arcade/releases/latest/download/index.html)
 
-下載後用瀏覽器開啟檔案，從「庫存總覽」下方的工作表切換遊戲。按 **F8** 顯示遊戲名稱與棋盤，按 **Esc** 返回總覽。
+點上方連結會直接下載 `index.html`。若希望每次都跳出「另存新檔」，請在 Chrome 的「設定 → 下載內容」開啟「下載每個檔案前先詢問儲存位置」。
+
+用瀏覽器開啟檔案，從「庫存總覽」下方的工作表切換遊戲。按 **F8** 顯示遊戲名稱與棋盤，按 **Esc** 返回總覽。
 
 | 工作表 | 遊戲 | 操作 |
 | --- | --- | --- |
