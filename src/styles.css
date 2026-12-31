@@ -173,6 +173,15 @@ dialog h2{margin:0;color:#164c38;font-size:19px;font-weight:600}dialog p{line-he
 .ledger tr.blank td{height:25px}.ledger .backreport{width:100%;text-align:left}
 .ledger #footHelp{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:740px){.ledger .trail button{padding-inline:10px}.ledger #footHelp{display:none}.ledger #footData{white-space:nowrap}.ledger #report{font-size:12px}}
+#tdFrame{display:none;border:0;width:100%;height:100%;flex:none}
+body.tdActive>:not(#tdFrame){display:none!important}
+body.tdActive>#tdFrame{display:block}
+@media(max-width:520px){
+ .ledger .tabs .trail button{padding-inline:5px;font-size:12px;flex:none}
+ #gameTabs{overflow-x:auto;scrollbar-width:none;max-width:100%}
+ #gameTabs button{padding-inline:5px;font-size:12px}
+}
+@media(max-width:365px){.ledger .tabs .trail button,#gameTabs button{padding-inline:3px;font-size:11px}}
 
 .ledger #ribbon .formatbar{display:flex;align-items:center;flex-shrink:0;border-radius:4px;border:1px solid #bfcfc5;margin:0 2px 0 auto;overflow:hidden}
 .ledger #ribbon .formatbar button{padding:0 14px;border-radius:0;height:29px;font-size:13px;color:#43574c}

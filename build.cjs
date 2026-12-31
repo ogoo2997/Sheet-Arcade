@@ -5,7 +5,22 @@ const vm = require('node:vm');
 
 const read = name => fs.readFileSync(path.join(__dirname, 'src', name), 'utf8');
 const file = path.join(__dirname, 'index.html');
-const html = read('shell.html').replace(/\/\*@([\w-]+\.(?:js|css|json))\*\//g, (_, name) => read(name));
+// Keep the tower-defense engine in its own document without a network request.
+const td = name => read('td/' + name);
+const concat = names => names.map(td).join('\n');
+const script = "'use strict';\n" + concat([
+  'path.js', 'gems.js', 'engine.js', 'report.js', 'icons.js',
+  'app.js', 'board.js', 'panels.js', 'viewport.js', 'actions.js'
+]);
+new vm.Script(script);
+const style = concat(['style.css', 'report.css', 'gems.css', 'wide.css']);
+const widget = td('shell.html')
+  .replace('/*STYLE*/', () => style)
+  .replace('/*SCRIPT*/', () => script);
+if (!widget.includes(script) || !widget.includes(style) ||
+    widget.match(/<\/?script\b/gi)?.length !== 2) throw new Error('Invalid TD template');
+const html = read('shell.html').replace(/\/\*@([\w-]+\.(?:js|css|json))\*\//g, (_, name) =>
+  name === 'td.json' ? JSON.stringify(widget).replace(/</g, '\\u003c') : read(name));
 if (html.includes('/*@')) throw new Error('Unexpected build marker');
 for (const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
   new vm.Script(script[1]);

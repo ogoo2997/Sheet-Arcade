@@ -1,0 +1,221 @@
+const $=id=>document.getElementById(id),$$=q=>[...document.querySelectorAll(q)],arr=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+const set=(id,html)=>{const el=$(id);if(el&&el._html!==html){el.innerHTML=html;el._html=html}};
+const put=(id,value)=>{const el=$(id);if(el&&el.textContent!==String(value))el.textContent=value};
+const letter=x=>(x>=26?letter(Math.floor(x/26)-1):'')+String.fromCharCode(65+x%26),coord=(x,y)=>letter(x)+(y+3),two=n=>String(n).padStart(2,'0'),key=(x,y)=>y*TD.W+x;
+const btn=(action,ic,label,cl='',attr='')=>'<button class="'+cl+'" data-action="'+action+'" '+attr+'>'+(ic?icon(ic):'')+label+'</button>';
+const divider='<div class="divider"></div>';
+const STORE='dispatch.stones.wide.v2';
+function fresh(map,difficulty=1){return Object.assign(TD.create(map,difficulty),{records:[],income:0})}
+function loadBook(){
+ const book={current:0,sheets:TD.maps.map((_,i)=>fresh(i)),best:[0,0,0],settings:{speed:1,style:0,flow:true}};
+ try{
+   const v=JSON.parse(localStorage.getItem(STORE));
+   if(v&&Array.isArray(v.sheets)){
+    book.sheets.forEach((_,i)=>{
+      const z=v.sheets[i];
+      if(z&&z.map===i&&Number.isInteger(z.wave)&&['lost','ready','running','win','build','pick'].includes(z.phase)&&Number.isFinite(z.cash)&&Array.isArray(z.records)&&Array.isArray(z.enemies)&&Array.isArray(z.towers)&&validSheet(z))book.sheets[i]=z
+    });
+    if([0,1,2].includes(v.current))book.current=v.current;
+    if(Array.isArray(v.best))book.best=book.sheets.map((_,i)=>Number(v.best[i])||0);
+    const p=v.settings||{};
+    if([1,2,3].includes(p.speed))book.settings.speed=p.speed;
+    if(p.style===1)book.settings.style=1;
+    book.settings.flow=p.flow!==false
+   }
+ }catch{}
+ return book
+}
+const book=loadBook(),opts=book.settings,dialog=$('dialog');
+let g=book.sheets[book.current],paused=g.phase==='running',cover=false,tab='常用',style=opts.style,selection=null,hover=null,focusCell=null,effects=[],zoom=100;
+let toastId,saved=null,dirty=false,lastWrite=0,lag=0,lastFrame=0,meterTime=0;
+let sleeping=true,frameId=null;
+function validSheet(z){
+ if(!Array.isArray(z.draft)||!Array.isArray(z.rocks)||!Array.isArray(z.draws)||!Number.isInteger(z.quality)||z.quality<0||z.quality>5)return false;
+ if(!z.towers.concat(z.draft).every(t=>Number.isInteger(t.type)&&TD.types[t.type]&&Number.isInteger(t.level)&&t.level>=1&&t.level<=5))return false;
+ const path=Route.find(z);if(!path)return false;
+ z.path=path;return true
+}
+const sameCell=(t,x,y)=>!!t&&t.x===x&&t.y===y;
+const lookup=(list,x,y)=>list.find(t=>sameCell(t,x,y));
+const towerAt=(x,y)=>lookup(g.towers,x,y);
+const anyAt=(x,y)=>lookup(g.draft,x,y)||towerAt(x,y)||lookup(g.rocks,x,y);
+const stopAt=(x,y)=>TD.maps[g.map].stops.findIndex(([a,b])=>a===x&&b===y);
+const active=()=>!sleeping&&g.phase==='running'&&!paused&&!cover&&!dialog.open;
+const isPlay=()=>style===2,deep=()=>style===1;
+const word=(a,b)=>isPlay()?b:a;
+const towerName=i=>deep()?'規格 '+two(i+1):TD.types[i].name;
+const unitName=i=>isPlay()?trueEnemy[i]:TD.units[i].name;
+const canEdit=()=>['build','pick','ready'].includes(g.phase);
+const waveView=()=>canEdit()?g.wave+1:g.wave;
+const canUndo=()=>canEdit()&&(g.memo||g.draft.length>0);
+const isDraft=t=>g.draft.includes(t);
+const currentPath=()=>TD.air(waveView())?TD.maps[g.map].path:g.path;
+const descOf=i=>isPlay()?TD.types[i].desc:labels[i];
+const qualityAllowed=()=>g.phase==='build'&&!g.draft.length&&!g.draws.length;
+const pos=t=>coord(t.x,t.y);
+
+function toast(text,time=2300){
+ clearTimeout(toastId);$('toast').classList.toggle('vis',!!text);put('toast',text);
+ if(text)toastId=setTimeout(()=>toast(''),time)
+}
+function save(){
+ let ok=true;try{localStorage.setItem(STORE,JSON.stringify(book))}catch{ok=false}
+ if(ok!==saved){saved=ok;set('saveState',icon(ok?'cloud':'save')+(ok?'已儲存至本機':'僅此視窗'))}
+ lastWrite=performance.now();dirty=false
+}
+function snapshot(){
+ const {memo,records,retry,prePick,...current}=g;
+ return JSON.parse(JSON.stringify(current))
+}
+function restore(state,records){
+ g=book.sheets[g.map]={...state,records};
+ paused=false;lag=0;effects=[];resetPointer();refresh()
+}
+function undo(){
+ if(!canUndo())return;
+ if(g.memo){
+  const previous=g.memo;restore(previous,g.records);toast('已復原上一步');return
+ }
+ if(TD.undo(g)){resetPointer();refresh();toast('已收回最後一格，重新放置會保留原來的品種與等級。')}
+}
+function resetPointer(){selection=hover=focusCell=null}
+function inspect(t){
+ selection=t;focusCell={x:t.x,y:t.y};hover=null;
+ refresh(false);ensureVisible(t);document.querySelector('aside').scrollTop=0
+}
+function focusDraft(n){if(g.draft[n])inspect(g.draft[n])}
+function cellClick(x,y){
+ if(g.phase==='lost'||g.phase==='win')return resultBox();
+ const t=anyAt(x,y);
+ if(t){if(t===selection){resetPointer();refresh(false)}else inspect(t);return}
+ if(stopAt(x,y)>=0)return toast('出入口與必經點不可占用。');
+ if(g.phase!=='build'){
+  resetPointer();refresh(false);
+  if(g.phase==='pick')toast(word('請手動選取一筆樣品，再決定保留或合成。','請選一顆本波寶石保留或合成。'));
+  return
+ }
+ if(!TD.place(g,x,y))return toast('無法連通全部必經點，這格未放置。');
+ delete g.memo;resetPointer();focusCell={x,y};refresh();
+ if(g.phase==='pick')toast(word('5 筆取樣完成，請自行選樣。','已抽滿 5 顆，請自行選擇保留或合成。'),1650)
+}
+function commitGem(option=null){
+ const t=selection;
+ if(!canEdit()||!t)return;
+ const before=snapshot(),picking=isDraft(t);
+ const success=option?TD.combine(g,t,option):TD.keep(g,t);
+ if(!success)return toast('目前的材料無法執行這項操作。');
+ if(picking)g.prePick=before;
+ g.memo=before;resetPointer();refresh();
+ const out=towerAt(t.x,t.y);
+ toast((option?'已合成 ':'已保留 ')+towerName(out.type)+'　'+rank(out.level)+'　·　'+pos(out),1750)
+}
+function removeItem(){
+ if(!canEdit()||!selection)return;
+ const before=snapshot();
+ if(!TD.remove(g,selection.x,selection.y))return;
+ g.memo=before;resetPointer();refresh();toast('已拆除，動線已重新計算。',1200)
+}
+function removeConfirm(){
+ if(!canEdit()||!selection)return;
+ if(g.rocks.includes(selection))return removeItem();
+ if(g.towers.includes(selection)){
+  if(g.phase==='ready'&&g.towers.length===1)return toast('開始批次前至少要保留一顆成品。');
+  popup('拆除確認','<p>要移除 '+pos(selection)+' 的'+towerName(selection.type)+'並清空格位嗎？拆除不會退還材料。</p><div class="endactions">'+btn('close','','取消')+btn('removeYes','wipe','拆除','primary')+'</div>')
+ }
+}
+function changeTarget(){
+ if(!selection||!g.towers.includes(selection))return;
+ selection.target=(selection.target+1)%3;refresh()
+}
+function reroll(){
+ if(g.phase!=='pick')return;
+ if(TD.reroll(g)){delete g.memo;resetPointer();refresh();toast('已重新抽樣，5 個落點維持原位。')}
+ else toast('餘額不足。')
+}
+function upgradeQuality(){
+ if(!qualityAllowed()||!TD.quality(g))return;
+ delete g.memo;resetPointer();refresh();toast('品管升至 '+g.quality+' 級，本批起適用。')
+}
+function batch(){
+ if(cover||dialog.open)return;
+ if(g.phase==='lost'||g.phase==='win')return resultBox();
+ if(g.phase==='build')return toast('本批還有 '+(5-g.draft.length)+' 格尚未放置。');
+ if(g.phase==='pick')return toast('請選取本批樣品，按「保留」或「合成」。');
+ if(g.phase==='running'){paused=!paused;lag=0}
+ else{
+  const before=g.prePick||snapshot();
+  if(!TD.start(g))return toast('尚未完成配置。');
+  delete g.memo;delete g.prePick;g.retry=before;
+  g.income=0;paused=false;effects=[];lag=0;resetPointer()
+ }
+ refresh()
+}
+function finishWave(){
+ const ended=['lost','win'].includes(g.phase);
+ g.records.push({n:g.wave,k:g.roundKills,l:g.roundLeaks,b:g.bonus,gain:g.income,life:g.lives,money:g.cash});
+ if(g.phase!=='lost'){book.best[g.map]=Math.max(book.best[g.map],g.wave);delete g.retry}
+ resetPointer();paused=false;lag=0;
+ if(!ended)toast('第 '+two(g.wave)+' 批完成　收入 +'+(g.income+g.bonus)+'　·　下一批可取樣 5 格',2400);
+ refresh();if(ended)resultBox()
+}
+function retryWave(){
+ if(g.phase!=='lost'||!g.retry)return;
+ restore(g.retry,g.records.slice(0,-1));toast('已回到本批選樣階段，可按復原收回落點。')
+}
+function switchMap(i){
+ if(!book.sheets[i])return;
+ if(cover)toggleCover(false);
+ if(i===g.map)return;
+ resetView();book.current=i;g=book.sheets[i];paused=g.phase==='running';effects=[];lag=0;resetPointer();refresh()
+}
+function resetSheet(d){
+ resetView();g=book.sheets[book.current]=fresh(book.current,d);
+ effects=[];paused=false;lag=0;resetPointer();tab='常用';refresh();toast('已重設　'+TD.maps[g.map].name)
+}
+
+function setStyle(i){
+ if(cover)return;
+ style=i;if(i!==2)opts.style=i;
+ hover=null;effects=[];refresh()
+}
+function toggleCover(to=!cover){
+ if(dialog.open)dialog.close();
+ if(cover===to)return;
+ toast('');cover=to;lag=0;hover=null;effects=[];if(g.phase==='running')paused=true;
+ tab='常用';$('report').hidden=!to;$('workspace').hidden=to;
+ if(to){style=opts.style;Report.show($('report'));$('report').querySelector('.rep')?.focus({preventScroll:true})}
+ else{$('report').replaceChildren();$('board').focus({preventScroll:true})}
+ refresh()
+}
+function refresh(store=true){
+ document.body.dataset.mode=cover?'report':['lite','num','td'][style];
+ if(store)save();
+ chromeUI();syncZoom();
+ if(cover){reportUpdate();return}
+ renderGrid();renderSide();meters();formula();resizeBoard();paint()
+}
+function fx(event){
+ if(event.kind==='kill')g.income+=event.value;
+ if(!deep()&&effects.length<150)effects.push({...event,age:0,duration:event.kind==='shot'?.19:.53})
+}
+function frame(now){
+ if(sleeping)return;
+ const elapsed=Math.min(.15,(now-lastFrame)/1000||0);lastFrame=now;
+ if(!cover&&!dialog.open&&!document.hidden){
+   if(active()){
+    lag+=elapsed*opts.speed;
+    while(lag>=1/60&&g.phase==='running'){
+     TD.step(g,1/60,fx);lag-=1/60;dirty=true;
+     if(g.phase!=='running'){finishWave();break}
+    }
+    if(now-meterTime>90){meters();updateSide();meterTime=now}
+   }
+   if(effects.length||active()){
+    for(const e of effects)e.age+=elapsed;
+    effects=effects.filter(e=>e.age<e.duration);
+    if(!deep()||now-lastPaint>95||!active())paint()
+   }
+   if(dirty&&now-lastWrite>1800)save()
+ }
+ frameId=requestAnimationFrame(frame)
+}

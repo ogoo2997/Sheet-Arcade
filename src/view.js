@@ -29,7 +29,7 @@ function renderTools(s) {
  '檔案':exportButton+sep+button('random','add','新增臨時批次')+button('help','info','使用說明')};
  $('ribbon').innerHTML=menus[mode];
  const prog=desk.progress();
- $('sheets').innerHTML=['盤點總表',...ids,...(s.caseIndex===-1?['臨時批次']:[])].map((t,j)=>'<button data-a="tab" data-j="'+j+'" class="'+((report?j===0:j===(s.caseIndex<0?13:s.caseIndex+1))?'current ':'')+(prog[j-1]===81?'ready':'')+'">'+t+'</button>').join('');
+ $('sheets').innerHTML=[...ids,...(s.caseIndex===-1?['臨時批次']:[])].map((t,j)=>'<button data-a="tab" data-j="'+(j+1)+'" class="'+(j===(s.caseIndex<0?12:s.caseIndex)?'current ':'')+(prog[j]===81?'ready':'')+'">'+t+'</button>').join('');
  $('status').textContent=report?'就緒':s.lost?'已退回':s.done?'已完成':s.pencil?'註記中':s.armed?'連續輸入 '+s.armed:'就緒';
  $('footHelp').textContent=report?'12 批庫位明細':(selName(s)+'　'+(s.armed?'已固定 '+s.armed:'選取 '+address(s.selected)));
  $('footData').textContent=report?'已完成 '+prog.filter(n=>n===81).length+' / 12 批':'計數 '+s.values.filter(Boolean).length+'　總和 '+s.values.reduce((a,b)=>a+b,0);
@@ -38,6 +38,7 @@ function renderTools(s) {
  $('commit').disabled=report;
 }
 function build(reset=false){
+ if(sheetHub.active())return;
  if(quiet)return ledger.render(reset);
  paper.style.removeProperty("min-width");document.body.classList.remove("ledger");
  play.tabs();if(play.isBoard())return play.draw(reset);

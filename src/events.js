@@ -22,6 +22,8 @@ function help(){
  dialog('工作表操作','A 到 D 區依序為簡單、普通、困難、專家。每列、每欄及每個粗框都要各填一次 1 到 9。錯三次可重試，沒有計時。',[['關閉']],'<table>'+[['方向鍵、Tab','移動選格、跳到下一個空格'],['1 到 9','填入數字，或點選中間的編碼列'],['N','切換註記，標記候選數不扣額度'],['Shift + 數字','固定數字，點空格或按 Enter 連填'],['Del、Ctrl + Z / Y','清除、復原或重做'],['H','自動補一格，每批可用三次'],['Esc','切換總表和明細']].map(([k,v])=>'<tr><td>'+k+'</td><td>'+v+'</td></tr>').join('')+'</table><p>12 張固定工作表各自記錄進度。資料儲存在這個瀏覽器，與營地版及 Excel 檔分開。品項皆為示範資料。</p>')
 }
 function switchReport(to){
+ clearTimeout(pending);
+ if(!to)sheetHub.forget();
  if(to){quiet=true;drop();play.clearPick();}
  play.stop();
  clear();if(modal.open)modal.close();desk.arm(0);report=to;mode='常用';try{sessionStorage.setItem('desk.overview',to?'1':'0')}catch{}build(true);focusGrid()
@@ -90,7 +92,7 @@ function act(id,b){
  case 'tab':return openTab(+b.dataset.j);
  case 'prev':return navigate(-1);
  case 'next':return navigate(1);
- case 'report':return switchReport(!report);
+ case 'report':if(!sheetHub.resume(false))switchReport(!report);return;
  case 'write':if(s.pencil)desk.toggleNotes();break;
  case 'pin':if(s.armed){desk.arm(0);break}return dialog('固定數值','選取要連續登錄的編碼，再點選空白格。點相同的編碼即可解除。',[['取消']],'<div class="list" style="grid-template-columns:repeat(3,1fr)">'+arr(9,i=>'<button data-pin="'+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>');
  case 'undo':case 'redo':case 'erase':case 'hint':case 'note':

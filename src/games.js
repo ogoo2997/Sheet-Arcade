@@ -64,12 +64,14 @@ const play=(()=>{
  function clearPick(){pick=cursor=-1;notice=''}
  function resetView(){stop();active='';clearPick();remember()}
  function go(id){
+  if(id==='td')return sheetHub.open(true);
   if(!['',...list].includes(id))return;
   stop();clearPick();desk.arm(0);active=id;remember();switchReport(false)
  }
- function cycle(step){const a=['',...list];go(a[(a.indexOf(active)+step+4)%4])}
+ function cycle(step){const a=['',...list,'td'];go(a[(a.indexOf(active)+step+a.length)%a.length])}
  function tabs(){
-   $('gameTabs').innerHTML=report?'':['',...list].map(id=>'<button data-game="'+id+'" class="'+(id===active?'current':'')+'">'+(id?games[id].label:'數獨')+'</button>').join('');
+   const names=sheetHub.names(true);
+   $('gameTabs').innerHTML=report?'':'<button data-a="report">'+names[0]+'</button>'+['',...list,'td'].map((id,i)=>'<button data-game="'+id+'" '+(id===active?'class="current" aria-current="page"':'')+'>'+names[i+1]+'</button>').join('');
    document.querySelector('.tabs>[data-a="random"]').hidden=isBoard();
    document.querySelector('.tabs>[data-a="random"]').style.display=isBoard()?'none':''
  }
@@ -194,7 +196,7 @@ function draw(reset){
     '檢視':rotate+btn('grid','grid','格線',grid)+sep+btn('fit','focus','符合視窗',auto)+btn('normal','zoom','100%')+sep+back
   })[mode];
   for(const [a,d] of [['undo',-1],['redo',1]])document.querySelector('header [data-a="'+a+'"]').disabled=!canStep(s,d);
-  $('sheets').innerHTML='<button data-a="report">盤點總表</button><button data-game="">'+selName(desk.state())+'</button>';
+  $('sheets').replaceChildren();
   $('saved').className='line'+(s.saved?'':' warn');$('saved').innerHTML=ico(s.saved?'check':'info')+(s.saved?'已儲存至本機':'未儲存，請勿關閉');
   $('status').textContent=turn;$('footHelp').textContent=g.label+'　'+(s.side?levels[s.level]+'對弈':'同機雙人');
   $('footData').textContent='共 '+s.n+' 手';

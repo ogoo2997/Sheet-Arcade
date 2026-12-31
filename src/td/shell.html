@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="zh-Hant-TW"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>庫存異動彙總表</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23136749' rx='5'/%3E%3Cpath d='M6 7h20v18H6zM6 13h20M6 19h20M13 7v18' stroke='white' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style></head>
+<body>
+<header>
+ <div class="filebrand"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3.5" width="22" height="19" rx="1.5"/><path d="M2 10h22M2 16h22M10 4v18M17 10v12"/><rect x="4" y="5.4" width="4" height="2.7" stroke="none" fill="currentColor"/></svg><b>庫存異動彙總表</b></div>
+ <span class="vsep"></span><span id="saveState"></span>
+ <button class="search" data-action="search"><i data-icon="search"></i><span>搜尋指令或庫位</span><kbd>Ctrl K</kbd></button>
+ <button id="coverBtn" data-action="cover"></button>
+</header>
+<nav aria-label="工具列" id="nav"></nav>
+<div id="ribbon"></div>
+<div id="formula"><input id="addr" maxlength="4" aria-label="庫位位址" spellcheck="false" autocomplete="off"><div class="divider"></div><button data-action="cancel" aria-label="取消選取" title="取消選取" data-icon="x"></button><button data-action="jump" title="跳至庫位" aria-label="跳至庫位" data-icon="tick"></button><button id="fx" title="檢視格式">fx</button><input id="expr" readonly aria-label="編輯列"></div>
+<main>
+ <div id="workspace">
+  <div class="sheet">
+   
+   <div class="merged"><span class="rn">1</span><div class="titleline"><select id="mapPicker" aria-label="切換作業區" title="切換作業區，各區進度分別儲存"></select><span class="sheetCode" id="sheetCode"></span><div class="spacer"></div><span id="difficulty"></span><span id="stateFlag"></span><button id="expand" data-action="expand" title="展開工作表 F9">展開 F9</button></div></div>
+   <div class="merged"><span class="rn">2</span><div id="metrics"></div></div>
+   <div class="atlas">
+    <div id="matrixView">
+     <button id="corner" data-action="resetZoom" title="顯示全圖" aria-label="顯示全圖">◢</button>
+     <div id="colMask"><div id="cols"></div></div>
+     <div id="rowMask"><div id="rows"></div></div>
+     <div id="mapScroll"><div id="board" role="grid" tabindex="0" aria-label="庫位配置表"><div id="tiles"></div><canvas id="canvas"></canvas></div></div>
+    </div>
+    <section id="navigator" aria-label="動線導覽">
+     <div class="mapBar"><strong>區域總覽</strong><button data-action="resetZoom" title="符合視窗">全圖</button><button data-action="detail" title="放大檢視">放大</button></div>
+     <div class="miniview"><canvas id="minimap" width="370" height="310" aria-label="點選或拖曳定位" title="點選或拖曳定位"></canvas></div>
+     <div class="mapKey"><span id="routeTitle">區段</span><span>格數</span></div>
+     <div id="legs"></div>
+     <div class="mapTotal"><span>合計</span><strong id="mapDistance"></strong></div>
+    </section>
+   </div>
+  </div>
+  <aside>
+   <div id="tools"></div>
+   <div id="forecast"></div>
+  </aside>
+ </div>
+ <div id="report" hidden></div>
+</main>
+<div class="bottom"><button data-action="prev" title="上一頁" aria-label="上一頁" data-icon="left"></button><button data-action="next" aria-label="下一頁" title="下一頁" data-icon="right"></button><div class="divider"></div><div id="tabs"></div><button id="plus" data-action="plan" title="新增排程" data-icon="plus" aria-label="新增排程"></button><span class="spacer"></span><span id="tip"></span></div>
+<footer><span id="status">就緒</span><span id="foot"></span><span class="spacer"></span><span id="stats"></span><div id="zoom"><button data-action="minus" title="縮小" data-icon="minus" aria-label="縮小"></button><input aria-label="縮放" type="range" min="100" max="250" step="25" id="scale" value="100"><button data-action="plus" title="放大" data-icon="plus" aria-label="放大"></button><button data-action="resetZoom" id="scaleLabel">100%</button></div></footer>
+<div id="toast" role="status"></div>
+<dialog id="dialog"></dialog>
+<noscript>請下載 HTML 後使用支援 JavaScript 的瀏覽器開啟。</noscript>
+<script>/*SCRIPT*/</script>
+</body></html>

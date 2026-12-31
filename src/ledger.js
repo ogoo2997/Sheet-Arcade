@@ -1,5 +1,5 @@
 const ledger=(()=>{
- const tabs=['庫存總覽','庫位盤點','跨倉調撥','到貨排程','區間配貨'],keys=[null,'','west','five','east'];
+ const tabs=['庫存總覽','庫位盤點','跨倉調撥','到貨排程','區間配貨','出貨排程'],keys=[null,'','west','five','east','td'];
  const catalogue=[
   ['A01','洗衣袋','細網 M',124,96,131,12,65],['A02','衣物收納袋','霧白 L',236,40,149,6,105],
   ['A03','束口網袋','米色',76,120,82,14,70],['B01','長尾夾','25 mm',453,280,319,57,240],
@@ -17,8 +17,13 @@ const ledger=(()=>{
  });
  let low=false,sort=-1,descending=false,focus=[0,2],noticeText='',csv=[],currentCols=[],tableBody='',counter=0;
  const current=()=>report?0:keys.indexOf(play.active());
- const sheet=x=>{if(x===0)switchReport(true);else play.go(keys[x])};
- function nav(delta){sheet((current()+delta+5)%5)}
+ function sheet(x,raw=false){
+  if(x===0)return switchReport(true);
+  if(x===5)return sheetHub.open(raw);
+  if(!Number.isInteger(x)||x<1||x>4)return;
+  quiet=!raw;play.go(keys[x])
+ }
+ function nav(delta){sheet((current()+delta+tabs.length)%tabs.length)}
  const option=(k,items,chosen,label)=>'<select aria-label="'+label+'" '+k+'>'+items.map(([v,t])=>'<option value="'+v+'" '+(String(v)===String(chosen)?'selected':'')+'>'+t+'</option>').join('')+'</select>';
  const labelButton=(id,ic,label,selected=false,dis=false)=>'<button '+(id[0]==='@'?'data-a':id[0]==='*'?'data-play':'data-office')+'="'+id.replace(/^[@*]/,'')+'" class="'+(selected?'on':'')+'" '+(dis?'disabled':'')+'>'+ico(ic)+label+'</button>';
  function shell(s,x){
@@ -28,7 +33,7 @@ const ledger=(()=>{
   $('saved').className='line'+(save?'':' warn');$('saved').innerHTML=ico(save?'check':'info')+(save?'已儲存至本機':'僅此視窗');
   $('report').innerHTML=ico(report?'book':'sheet')+(report?'開啟明細':'庫存總覽');
   $('gameTabs').innerHTML='';
-  $('sheets').innerHTML=tabs.map((t,i)=>'<button data-office="sheet" data-index="'+i+'" class="'+(i===sel?'current':'')+'">'+t+'</button>').join('');
+  $('sheets').innerHTML=tabs.map((t,i)=>'<button data-office="sheet" data-index="'+i+'" '+(i===sel?'class="current" aria-current="page"':'')+'>'+t+'</button>').join('');
   const exp=b('download','download','匯出明細'),fit=b('@fit','focus','符合視窗',auto),lines=b('@grid','grid','格線',grid);
   let main;
   if(report)main=b('all','sheet','全部品項',!low)+b('low','filter','低於安全量',low)+divider+b('loc','sort','依庫位')+b('qty','sort','依可用量')+divider+lines+exp;
@@ -295,7 +300,7 @@ let simple=true;
    if(x&&!x.done&&x.waiting)play.think()
  }
  function info(){
-  dialog('工作表說明','本機範例台帳，品項與數量為示範資料。',[['關閉']],'<table><tr><td>可用量</td><td>期初加上入庫，再扣除出庫和預留。</td></tr><tr><td>庫位盤點</td><td>以 1 至 9 登錄類別，按 Tab 跳至空白欄位。</td></tr><tr><td>調撥及配貨</td><td>依序選擇來源與目的位置，或直接輸入兩個庫位代碼。</td></tr><tr><td>到貨排程</td><td>選擇可用位置登錄。</td></tr><tr><td>格式</td><td>按 F7 切換簡碼與數量，按 F8 開啟或關閉原始版面。</td></tr><tr><td>復原</td><td>Ctrl + Z 復原，Ctrl + Y 重做。</td></tr></table>')
+  dialog('工作表說明','本機範例台帳，品項與數量為示範資料。',[['關閉']],'<table><tr><td>可用量</td><td>期初加上入庫，再扣除出庫和預留。</td></tr><tr><td>庫位盤點</td><td>以 1 至 9 登錄類別，按 Tab 跳至空白欄位。</td></tr><tr><td>調撥及配貨</td><td>依序選擇來源與目的位置，或直接輸入兩個庫位代碼。</td></tr><tr><td>到貨排程</td><td>選擇可用位置登錄。</td></tr><tr><td>出貨排程</td><td>從左上角切換作業區，每批自行選五個位置。按 F9 展開工作表。</td></tr><tr><td>格式</td><td>按 F7 切換簡碼與數量，按 F8 開啟或關閉原始版面。</td></tr><tr><td>復原</td><td>Ctrl + Z 復原，Ctrl + Y 重做。</td></tr></table>')
  }
  function download(){
    const blob=new Blob(['\ufeff'+csv.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
@@ -303,21 +308,27 @@ let simple=true;
  }
  function changeView(){
   if(modal.open)return;
+  if(sheetHub.resume(true))return;
   drop();play.stop();clear();quiet=!quiet;
   if(report&&!quiet){switchReport(false);return}
   mode='常用';build(true);focusGrid()
  }
  function safe(){
+  if(sheetHub.active())return sheetHub.leave(0);
   drop();clearTimeout(pending);if(modal.open)modal.close();quiet=true;switchReport(true)
  }
  window.addEventListener('keydown',e=>{
+  if(sheetHub.active()){
+   if(e.key==='Escape'&&!e.repeat){e.preventDefault();sheetHub.leave(0)}
+   e.stopImmediatePropagation();return
+  }
   if(e.key==='F7'&&quiet&&!report&&!modal.open){
     e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)setSimple(!simple);return
   }
   if(e.key==='Escape'||e.key==='F8'){
     e.preventDefault();e.stopImmediatePropagation();
     if(e.repeat)return;
-    if(e.key==='F8')changeView();else if(!report||modal.open)safe();else switchReport(false);
+    if(e.key==='F8')changeView();else if(!report||modal.open)safe();else if(!sheetHub.resume(false))switchReport(false);
     return
   }
   if(!quiet||modal.open)return;
@@ -349,8 +360,9 @@ let simple=true;
    focus=[0,2];render(true);focusGrid()
  },true);
  window.addEventListener('change',e=>{if(quiet&&e.target.dataset.lot)openTab(+e.target.value)},true);
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&!report)safe()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&(!report||sheetHub.active()))safe()});
+ window.addEventListener('pagehide',()=>{if(sheetHub.active())safe()});
  window.addEventListener('pageshow',e=>{if(e.persisted)safe()});
- return {render,info,nav,isSimple:()=>simple}
+ return {render,info,nav,sheet,tabs,isSimple:()=>simple}
 })();
 
