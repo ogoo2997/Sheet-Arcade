@@ -1,6 +1,6 @@
 # Sheet Arcade
 
-## [下載五合一離線版](https://github.com/ogoo2997/Sheet-Arcade/raw/refs/heads/main/index.html)
+## [下載認真上班小工具](https://github.com/ogoo2997/Sheet-Arcade/raw/refs/heads/main/index.html)
 
 下載後用瀏覽器開啟檔案，從「庫存總覽」下方的工作表切換遊戲。按 **F8** 顯示遊戲名稱與棋盤，按 **Esc** 返回總覽。
 
