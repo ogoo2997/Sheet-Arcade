@@ -118,7 +118,9 @@ dialog h2{margin:0;color:#164c38;font-size:19px;font-weight:600}dialog p{line-he
 .ledger #ribbon select{height:30px;font-size:13px;max-width:168px;padding:3px 24px 3px 9px}
 .ledger #ribbon .label{white-space:nowrap;color:#466451;padding-left:9px}
 .ledger #ribbon button{padding-inline:10px}.ledger #ribbon{gap:5px}
-.ledger #scroller{background:white}
+#scroller,.ledger #scroller{background-color:#f3f6f5;background-image:linear-gradient(to right,#e7ece9 1px,transparent 1px),linear-gradient(to bottom,#e7ece9 1px,transparent 1px);background-size:80px 27px}
+#scroller:has(#paper.clear){background-image:none}
+#paper{margin-inline:auto;box-shadow:0 0 0 1px #d9e1dd}
 .ledger #fx{cursor:default;min-width:21px;text-align:center}
 .ledger table{border-spacing:0;border-collapse:separate;table-layout:fixed;width:100%;font-size:inherit}
 .ledger tr{height:var(--rh,27px)}
@@ -228,4 +230,10 @@ body.tdActive>#tdFrame{display:block}
 .ledger .simple .bars em{width:39px}
 .ledger .simple .rollup td{font-size:13px;padding-inline:4px}
 .ledger .simple .titles .digit{padding:0!important}
+.ledger #paper .side{padding:0}
+.ledger .simple .rollup td,.ledger .simple .pad td{padding-inline:4px}
+.ledger .simple .record .unit,.ledger .simple .unit.remain{padding:0}
+.ledger .simple.compact .zoneSuffix{display:none}
+.ledger .simple.compact .titles td{padding-inline:2px}
+.ledger .simple.compact .unit button.many{padding-inline:1px;font-size:9px;letter-spacing:0}
 

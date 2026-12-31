@@ -207,11 +207,14 @@ function draw(reset){
   expr.placeholder=active==='five'?'輸入座標，例如 H8':'輸入起點與終點，例如 '+(active==='west'?'E2 E4':'B3 E3');
   expr.value=pick>=0?coord(pick):'';
   $('commit').disabled=!!done||ai(s);
-  if(auto)zoom=Math.max(.65,Math.min(1.1,Math.floor(20*Math.min((scrollbox.clientWidth-6)/1110,(scrollbox.clientHeight-3)/514))/20));
-  paper.style.zoom=zoom;$('zoom').value=Math.round(zoom*100);$('percentage').textContent=$('zoom').value+'%';
-  const width=Math.max(1100,Math.floor(scrollbox.clientWidth/zoom)-2),height=Math.max(510,Math.floor(scrollbox.clientHeight/zoom)-2),field=Math.min(height-175,width-752,678);
-  const adjustedWidth=Math.min(width-92,field+814);
-  paper.className='games '+(grid?'':'clear ')+(height<615?'short':'');
+  const fit=fitWorksheet(1110,514);
+  const roomW=Math.max(1100,fit.width-2),roomH=Math.max(510,fit.height-2);
+  const field=Math.min(roomH-175,roomW-752,678);
+  // Keep the three-panel worksheet centered with fixed gutters. Extra room
+  // below the board belongs to the blank grid, not to the game controls.
+  const width=Math.min(roomW,field+906,1462),height=Math.max(field+175,Math.floor(scrollbox.clientHeight/zoom)-2);
+  const fieldWidth=(field-2)*g.cols/g.rows+2;
+  paper.className='games '+(grid?'':'clear ')+(field+175<615?'short':'');
   paper.style.width=width+'px';paper.style.height=height+'px';paper.style.setProperty('--field',field+'px');
   const columns=Math.ceil((width-40)/71),rows=Math.ceil((height-25)/26);
   let screen='<div class="surface" style="--nx:'+columns+';--ny:'+rows+'">'+arr((columns+1)*(rows+1),i=>{
@@ -229,7 +232,7 @@ function draw(reset){
   const instructions=done?'按「新局」重新開始，或選「悔棋」退回上一步。':ai(s)?'切換到總表時會暫停，回到棋盤後繼續。':g.desc;
   const action=done?done.reason:check?'將軍，必須解將':pick>=0?coord(pick)+'　'+pname(p.b[pick])+' 已選取':turn;
   
-  paper.innerHTML=screen+'<div class="deskBody" style="width:'+adjustedWidth+'px;--fw:'+(field*g.cols/g.rows)+'px;--nc:'+g.cols+';--nr:'+g.rows+'"><div class="mainTitle">庫位調度明細<span class="id">'+g.code+'</span><small>'+g.label+'　/　<b class="'+(check?'alert':'')+'">'+turn+'</b></small></div>'+
+  paper.innerHTML=screen+'<div class="deskBody" style="height:'+(field+121)+'px;--fw:'+fieldWidth+'px;--nc:'+g.cols+';--nr:'+g.rows+'"><div class="mainTitle">庫位調度明細<span class="id">'+g.code+'</span><small>'+g.label+'　/　<b class="'+(check?'alert':'')+'">'+turn+'</b></small></div>'+
    '<div class="layout"><section><div class="strip">配置區<small>'+g.cols+' × '+g.rows+'</small></div><div class="boardWrap">'+boardHTML(s,done,check)+'</div></section>'+
    '<section><div class="strip">調度紀錄<small>'+s.n+' 手</small></div><div class="moveHead">'+row(headings)+'</div><div class="moves">'+lines+'</div><div class="undoBar">'+btn('undo','undo','悔棋',false,!canStep(s,-1))+btn('redo','redo','重做',false,!canStep(s,1))+'</div></section>'+
    '<section><div class="strip">對局摘要<small>'+g.code+'</small></div>'+unit(1)+unit(-1)+stats.map(([k,v])=>'<div class="detail">'+k+'<b>'+v+'</b></div>').join('')+

@@ -1,4 +1,5 @@
 :root{--rn:34px}
+.merged{width:100%;max-width:1247px;margin-inline:auto;background:#fff}
 .titleline{gap:12px;padding:0 12px;min-height:36px}
 #mapPicker{font:inherit;font-size:15px;font-weight:600;color:var(--pine);padding:2px 7px;min-width:148px;height:27px;background:#f4faf7;border:1px solid #a7c8b7;border-radius:3px;cursor:pointer}
 #mapPicker:hover{background:#e7f1ea;border-color:#6ba089}
@@ -68,7 +69,7 @@ body[data-mode=num] #board #tiles .tile{padding:0;justify-content:center;font-si
 #minimap{display:block;width:100%;height:auto;background-image:linear-gradient(to right,#e8efeb 1px,transparent 1px),linear-gradient(to bottom,#e8efeb 1px,transparent 1px);background-size:calc(100% * 5 / var(--grid-x)) calc(100% * 5 / var(--grid-y));cursor:crosshair;touch-action:none}
 .mapKey,.mapTotal{padding:5px 13px;background:#ecf3ef;border-block:1px solid #d6e2db;font-size:12px;color:#456254}
 .mapTotal{background:#e4f0e9;color:var(--pine);font-weight:600;font-size:13px}
-#legs{flex:1;display:flex;flex-direction:column}
+#legs{flex:1;max-height:252px;display:flex;flex-direction:column}
 #legs button{width:100%;display:grid;grid-template-columns:28px 17px 28px 1fr;padding:1px 12px;border-radius:0;border:0;border-bottom:1px solid #e2ebe5;flex:1;min-height:21px;font-size:12px;background:white;text-align:center}
 #legs button i{color:#729384;font-style:normal}
 #legs button b{font-weight:500;text-align:right}

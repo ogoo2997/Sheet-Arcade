@@ -12,6 +12,15 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=ico(el.dataset
 let report=false,mode='常用',grid=true,match=true,auto=true,zoom=1,bad=-1,message='',pending,sortby=0,dlgOp=null,editing=false,hideHelp=false;
 try{report=sessionStorage.getItem('desk.overview')==='1'}catch{}
 const selName=s=>s.caseIndex<0?'臨時批次':ids[s.caseIndex];
+// Keep the worksheet geometry independent of manual zoom. The slider scales
+// the fitted sheet instead of shrinking its cells again to fit the viewport.
+function fitWorksheet(minWidth,minHeight){
+ const fit=Math.min((scrollbox.offsetWidth-9)/minWidth,(scrollbox.offsetHeight-5)/minHeight);
+ const scale=Math.max(.65,Math.min(1.1,Math.floor(20*fit)/20));
+ if(auto)zoom=scale;
+ paper.style.zoom=zoom;$('zoom').value=Math.round(zoom*100);$('percentage').textContent=$('zoom').value+'%';
+ return {width:Math.floor(scrollbox.offsetWidth/scale),height:Math.floor(scrollbox.offsetHeight/scale)}
+}
 function renderTools(s) {
  const button=(id,icon,text,key='',on=false,disabled=false)=>'<button data-a="'+id+'" '+(on?'class="on" ':'')+(disabled?'disabled':'')+'>'+ico(icon)+text+(key?'<kbd>'+key+'</kbd>':'')+'</button>';
  const sep='<div class="sep"></div>',ended=s.lost||s.done;
@@ -45,14 +54,13 @@ function build(reset=false){
  addr.placeholder='';expr.placeholder='';paper.style.removeProperty("width");paper.style.removeProperty("height");paper.style.removeProperty("--field");
  const s=desk.state();renderTools(s);
  const prog=desk.progress(),filled=s.values.filter(Boolean).length,active=s.armed||s.values[s.selected],over=s.done||s.lost;
- if(auto)zoom=Math.max(.65,Math.min(1.1,Math.floor(20*Math.min((scrollbox.clientWidth-9)/1295,(scrollbox.clientHeight-5)/(report?554:525)))/20));
- const viewW=scrollbox.clientWidth/zoom,viewH=scrollbox.clientHeight/zoom;
- paper.style.zoom=zoom;$('zoom').value=Math.round(zoom*100);$('percentage').textContent=$('zoom').value+'%';
- const cell=auto?Math.max(36,Math.min(50,Math.floor((viewH-199)/9))):49,cols=report?[41,27,93,149,195,99,99,115,145,123,180,25]:[41,27,...Array(9).fill(cell),24,67,80,80,76,145,24,122,122,24];
- const rows=report?[25,17,45,17,35,...Array(12).fill(auto?Math.max(29,Math.min(36,Math.floor((viewH-188)/12))):33),38,12]:[25,17,40,17,17,35,...Array(9).fill(cell),17,28];
+ const {height:fitH}=fitWorksheet(1295,report?554:525);
+ const viewH=scrollbox.clientHeight/zoom;
+ const cell=Math.max(36,Math.min(50,Math.floor((fitH-199)/9))),cols=report?[41,27,93,149,195,99,99,115,145,123,180,25]:[41,27,...Array(9).fill(cell),24,67,80,80,76,145,24,122,122,24];
+ const rows=report?[25,17,45,17,35,...Array(12).fill(Math.max(29,Math.min(36,Math.floor((fitH-188)/12)))),38,12]:[25,17,40,17,17,35,...Array(9).fill(cell),17,28];
  const sum=xs=>xs.reduce((x,y)=>x+y,0);
- let total=sum(cols);while(total+10<viewW){const w=Math.min(80,Math.floor(viewW-total-3));cols.push(w);total+=w}
- total=sum(rows);while(total+10<viewH){const h=Math.min(26,Math.floor(viewH-total-3));rows.push(h);total+=h}
+ paper.style.width=sum(cols)+'px';
+ let total=sum(rows);while(total+10<viewH){const h=Math.min(26,Math.floor(viewH-total-3));rows.push(h);total+=h}
  paper.style.gridTemplateColumns=cols.map(n=>n+'px').join(' ');paper.style.gridTemplateRows=rows.map(n=>n+'px').join(' ');
  paper.className=(grid?'':'clear ')+(report?'report':'')+(cell<=42?' compact':'')+(zoom<1?' smallzoom':'');
  let html='';
