@@ -4,72 +4,89 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 
 // Exercise the real refresh → cleanGoals → save cycle. Stub only browser UI.
-const source=['path','gems','forge','engine','icons','app','panels','progress']
+const source=['path','gems','forge','engine','icons','app','panels','progress','craft']
   .map(file=>readFileSync(join(__dirname,'..','src','td',file+'.js'),'utf8')).join('\n');
 const boot=Function('document','localStorage',source+`
   const noop=()=>{},syncZoom=noop,renderGrid=noop,formula=noop,resizeBoard=noop,paint=noop,resetView=noop;
   chromeUI=renderSide=meters=toast=openLab=noop;
   refresh(false);
-  return {TD,Forge,project,cleanGoals,goalSummary,goalsPage,towerKey,rockKey,refresh,save,undo,switchMap,
+  return {TD,Forge,project,cleanGoals,goalSummary,goalsPage,towerKey,refresh,save,undo,switchMap,
+    craftSpec,materialState,watchSummary,offerList,matchGroups,towerPage,
+    watch:id=>cutAction('watch',id),lower:t=>{selection=t;cutAction('lower')},
+    cast:(t,i)=>{selection=t;cutAction('cast',i)},commit:(t,o)=>{selection=t;commitGem(o)},
     get g(){return g},pin:id=>labAction(['pin',id]),buy:id=>labAction(['buy',id]),
     budget:t=>{selection=t;return budgetPage()},goalBalance};
 `);
 function game(store=new Map()){
-  const document={body:{dataset:{}},getElementById:()=>({}),querySelectorAll:()=>[]};
+  const document={body:{dataset:{}},getElementById:()=>({close(){}}),querySelectorAll:()=>[]};
   const storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
   return boot(document,storage);
 }
+const gem=(x,type,level=1)=>({x,y:0,type,level,target:0,kills:0,cooldown:0});
 function board(app){
-  const t={x:1,y:0,type:3,level:1,target:0,kills:0,cooldown:0},r={x:2,y:0};
-  app.g.towers.push(t);app.g.rocks.push(r);
-  return {t,r,tower:app.towerKey(t),slab:app.rockKey(r,0)};
+  const t=gem(1,8,3),base=gem(2,3),r={x:8,y:0};
+  app.g.towers.push(t,base);app.g.rocks.push(r);
+  return {t,r,base,tower:app.towerKey(t)};
+}
+function draw(app,types){
+  const {g,TD}=app;
+  g.draws=types.map((type,i)=>({type,level:i+1}));
+  types.forEach((_,i)=>assert(TD.place(g,3+i,g.wave)));
+  return g.draft;
 }
 
 test('Only canonical, current and purchasable project steps resolve to prices and targets',()=>{
   const app=game(),{g,Forge,TD,project}=app;
-  const {t,r,tower,slab}=board(app);
-  g.cash=7;g.shards=1;
-  for(const [id,target,price,material] of [
-    ['r.0.0',null,Forge.research[0].costs[0],false],
-    ['q.0',null,TD.qualityCost(g),false],
-    [tower,t,Forge.cost(t),false],
-    [slab,r,Forge.slabs[0].costs[0],true]
+  const {t,base,tower}=board(app);
+  g.cash=7;
+  for(const [id,target,price] of [
+    ['r.0.0',null,Forge.research[0].costs[0]],
+    ['q.0',null,TD.qualityCost(g)],
+    [tower,t,Forge.cost(t)]
   ]){
     const p=project(id);
-    assert.equal(p.target,target);assert.equal(p.price,price);assert.equal(p.material,material);
-    assert.equal(p.need,price-(material?g.shards:g.cash));
+    assert.equal(p.target,target);assert.equal(p.price,price);assert.equal(p.unit,'預算');
+    assert.equal(p.need,price-g.cash);
   }
+  assert(app.towerPage().includes('lab:buy:'+tower));
+  assert(!app.towerPage().includes('lab:buy:'+app.towerKey(base)));
   for(const id of [null,{},1,'','q.00','r.0.0.extra','r.0.1','r.-1.0','s.2.9.0',
-    's.3.0.0','t.1.3.2','t.1.4.1','t.2.3.1','q.0'+'x'.repeat(40)]){
+    's.8.0.0','t.1.8.4','t.1.9.3',app.towerKey(base),'q.0'+'x'.repeat(40)]){
     assert.equal(project(id),undefined);
   }
-  t.level=5;t.mastery=3;r.slab=0;r.rank=3;g.research[0]=3;g.quality=5;
-  for(const id of [app.towerKey(t),app.rockKey(r,0),'r.0.3','q.5'])assert.equal(project(id),undefined);
+  t.level=6;g.research[0]=3;g.quality=5;
+  for(const id of [app.towerKey(t),'r.0.3','q.5'])assert.equal(project(id),undefined);
 });
 
 test('Pinning is reversible and free, with at most three plans and one project per cell',()=>{
   const app=game(),{g,pin}=app;
-  const {r,tower,slab}=board(app),alternate=app.rockKey(r,1);
+  const {t,tower,base}=board(app);
   assert.equal(app.goalSummary(),'');
-  pin(slab);pin(tower);pin('q.0');pin('r.1.0');
-  assert.deepEqual(g.goals,[slab,tower,'q.0']);
-  assert(app.goalSummary().includes(app.project(slab).title));
-  pin(alternate);
-  assert.deepEqual(g.goals,[tower,'q.0',alternate]);
+  pin(app.towerKey(base));pin('s.8.0.0');pin(tower);pin('q.0');pin('r.0.0');pin('r.1.0');
+  assert.deepEqual(g.goals,[tower,'q.0','r.0.0']);
+  assert(app.goalSummary().includes(app.project(tower).title));
+  app.watch('s.0');
+  assert.equal(g.watch,'s.0');assert.equal(g.goals.length,3);
   pin(tower);pin('r.1.0');pin('unknown');
-  assert.deepEqual(g.goals,['q.0',alternate,'r.1.0']);
-  assert.deepEqual([g.cash,g.shards,g.quality,g.research[1],r.slab],[0,0,0,0,undefined]);
+  assert.deepEqual(g.goals,['q.0','r.0.0','r.1.0']);
+  assert.deepEqual([g.cash,g.quality,g.research[1],t.level],[0,0,0,3]);
 });
 
 test('Budget preview prices the remaining steps only and never applies an upgrade',()=>{
-  const app=game(),{t}=board(app);
+  const app=game(),{t,base}=board(app);
   app.g.cash=500;
   const before=structuredClone(app.g);
-  assert.match(app.budget(t),/升滿尚需 1,250 預算/);
+  const hybrid=app.budget(t).split('</table>')[0],basic=app.budget(base).split('</table>')[0];
+  assert.match(hybrid,/升滿尚需 760 預算/);
+  assert.match(basic,/32 顆 Ⅰ/);
+  assert(!basic.includes('本階費用'));
+  for(const rank of ['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ']){
+    assert(hybrid.includes('<td>'+rank+'</td>'));assert(basic.includes('<td>'+rank+'</td>'));
+  }
   assert.deepEqual(app.g,before);
   t.level=5;t.mastery=1;
-  assert.match(app.budget(t),/升滿尚需 550 預算/);
-  assert.match(app.budget(t),/Ⅴ \+3/);
+  assert.match(app.budget(t),/升滿尚需 360 預算/);
+  assert.match(app.budget(t),/Ⅴ \+1/);
   assert.equal(t.mastery,1);
   app.g.phase='running';
   app.g.cash=109;
@@ -89,35 +106,35 @@ test('Undoing a post-pick purchase does not discard the checkpoint needed for re
   assert.deepEqual(app.g.prePick,{phase:'pick',cash:120});
 });
 
-test('The plan forecast spends estimated income in order while keeping both real balances untouched',()=>{
+test('The forecast spends projected income in order without purchasing or consuming materials',()=>{
   const app=game(),{g,pin}=app;
-  const {slab}=board(app);
-  pin('q.0');pin(slab);pin('r.0.0');
+  const {tower}=board(app);
+  pin('q.0');pin('r.0.0');pin(tower);
   const before=structuredClone(g);
-  // W1 + W2 = 107 gold and four shards. Quality costs 85, engraving costs
-  // two shards. The 115 gold study still needs two more perfect waves.
+  // Clean clears earn 107, 226 and 357 by waves 2, 4 and 6 respectively.
   const text=app.goalsPage().replace(/<[^>]*>/g,'');
-  assert.deepEqual(text.match(/預計 \d+ 批結束後/g),['預計 02 批結束後','預計 02 批結束後','預計 04 批結束後']);
-  assert.deepEqual(text.match(/依序執行後餘 \d+ (預算|餘料)/g),
-    ['依序執行後餘 22 預算','依序執行後餘 2 餘料','依序執行後餘 26 預算']);
+  assert.deepEqual(text.match(/預計 \d+ 批結束後/g),['預計 02 批結束後','預計 04 批結束後','預計 06 批結束後']);
+  assert.deepEqual(text.match(/依序執行後餘 \d+ 預算/g),
+    ['依序執行後餘 22 預算','依序執行後餘 26 預算','依序執行後餘 2 預算']);
   assert.deepEqual(g,before);
 });
 
-test('Direct lab commands respect phases, exact currencies and the pre-draw quality lock',()=>{
+test('Direct lab commands respect phase, eligible towers, funds and the pre-draw quality lock',()=>{
   const app=game(),{g,TD,project,pin,buy}=app;
-  const {tower,slab}=board(app),ids=[tower,slab,'r.0.0','q.0'];
-  g.cash=1000;g.shards=100;
+  const {tower,base}=board(app),ids=[tower,'r.0.0','q.0'];
+  g.cash=1000;
   for(const phase of ['running','win','lost']){
     g.phase=phase;
     const before=structuredClone(g);
     for(const id of ids){assert(project(id).locked);pin(id);buy(id)}
     assert.deepEqual(g,before);
   }
-  g.phase='build';g.shards=0;
-  buy(slab);assert.equal(g.rocks[0].slab,undefined);assert.equal(g.cash,1000);
-  g.cash=0;g.shards=100;
+  g.phase='build';
+  buy('s.8.0.0');buy(app.towerKey(base));
+  assert.equal(g.rocks[0].slab,undefined);assert.equal(base.level,1);assert.equal(g.cash,1000);
+  g.cash=0;
   for(const id of [tower,'r.0.0','q.0','r.0.0.extra'])buy(id);
-  assert.deepEqual([g.cash,g.shards,g.quality,g.research[0],g.towers[0].level],[0,100,0,0,1]);
+  assert.deepEqual([g.cash,g.quality,g.research[0],g.towers[0].level],[0,0,0,3]);
   assert.equal(g.memo,undefined);
   g.cash=1000;
   assert(TD.place(g,3,0));assert(TD.undo(g));assert(g.draws.length);
@@ -127,40 +144,107 @@ test('Direct lab commands respect phases, exact currencies and the pre-draw qual
 
 test('Manual purchases consume one step, remove stale targets and reject duplicate commands',()=>{
   const app=game(),{g,pin,buy,project,TD}=app;
-  const {t,r,tower,slab}=board(app);
-  g.cash=1000;g.shards=50;
-  pin(tower);pin(slab);pin('r.0.0');
-  for(const id of [tower,slab,'r.0.0','q.0']){
-    const {price,material}=project(id),cash=g.cash,shards=g.shards;
+  const {t,tower}=board(app);
+  g.cash=1000;
+  pin(tower);pin('q.0');pin('r.0.0');
+  for(const id of [tower,'r.0.0','q.0']){
+    const {price}=project(id),cash=g.cash;
     buy(id);
     assert(!g.goals.includes(id));assert.equal(project(id),undefined);
-    assert.equal(g.cash,cash-(material?0:price));assert.equal(g.shards,shards-(material?price:0));
+    assert.equal(g.cash,cash-price);
     const after=structuredClone(g);buy(id);assert.deepEqual(g,after);
   }
-  assert.deepEqual([t.level,r.slab,r.rank,g.research[0],g.quality],[2,0,1,1,1]);
-  assert.equal(project(app.rockKey(r,1)),undefined);
-  pin(app.towerKey(t));pin(app.rockKey(r,0));pin('q.1');
-  assert(TD.remove(g,t.x,t.y));assert(app.Forge.salvage(g,r));
+  assert.deepEqual([t.level,g.research[0],g.quality],[4,1,1]);
+  pin(app.towerKey(t));pin('q.1');
+  assert(TD.remove(g,t.x,t.y));
   app.refresh();assert.deepEqual(g.goals,['q.1']);
 });
 
 test('Reload cleans invalid IDs, resolves fresh targets per map and preserves undo across sessions',()=>{
   const store=new Map(),a=game(store);
-  const {tower,slab,r}=board(a);
+  const {tower,base}=board(a);
   a.g.cash=500;
-  a.g.goals=[null,'q.1',tower,tower,slab,a.rockKey(r,1),{},'r.0.0','q.0'];
+  a.g.goals=[null,'q.1',tower,tower,'s.8.1.0',a.towerKey(base),{},'r.0.0','q.0'];
+  a.g.shards=12;a.g.watch='r.0';
   a.save();
   const b=game(store);
-  assert.deepEqual(b.g.goals,[tower,slab,'r.0.0']);
+  assert.deepEqual(b.g.goals,[tower,'r.0.0','q.0']);
+  assert.equal(b.g.shards,undefined);assert.equal(b.g.watch,'r.0');
   assert.equal(b.project(tower).target,b.g.towers[0]);assert.notEqual(b.g.towers[0],a.g.towers[0]);
-  b.switchMap(1);assert.deepEqual(b.g.goals,[]);b.pin('q.0');
-  b.switchMap(0);assert.deepEqual(b.g.goals,[tower,slab,'r.0.0']);
+  b.switchMap(1);assert.deepEqual(b.g.goals,[]);b.pin('q.0');b.watch('s.0');
+  b.switchMap(0);assert.deepEqual(b.g.goals,[tower,'r.0.0','q.0']);
   b.buy(tower);
   const c=game(store);
-  assert.equal(c.g.towers[0].level,2);assert.deepEqual(c.g.goals,[slab,'r.0.0']);
+  assert.equal(c.g.towers[0].level,4);assert.deepEqual(c.g.goals,['r.0.0','q.0']);
   c.undo();
-  assert.equal(c.g.cash,500);assert.equal(c.g.towers[0].level,1);
-  assert.deepEqual(c.g.goals,[tower,slab,'r.0.0']);
-  c.switchMap(1);assert.deepEqual(c.g.goals,['q.0']);
+  assert.equal(c.g.cash,500);assert.equal(c.g.towers[0].level,3);assert.equal(c.g.watch,'r.0');
+  assert.deepEqual(c.g.goals,[tower,'r.0.0','q.0']);
+  c.switchMap(1);assert.deepEqual(c.g.goals,['q.0']);assert.equal(c.g.watch,'s.0');
   c.g.goals='q.0';c.cleanGoals();assert.deepEqual(c.g.goals,[]);
+});
+
+test('A tracked recipe counts exact grades across waves and waits for the player to cut and commit',()=>{
+  const app=game(),{g}=app,spec=app.craftSpec('r.0');
+  for(const invalid of ['r.00','r.-1','s.99','s.2.0.0','q.0',1,null])assert.equal(app.craftSpec(invalid),null);
+  const state=()=>app.materialState(spec);
+  app.watch('r.0');
+  assert.equal(g.watch,'r.0');
+  assert.equal(state().count,0);
+  const first=draw(app,[0,4,5,6,7]);
+  app.commit(first[0]);
+  assert.equal(state().count,1);assert.equal(state().ready,false);
+  // Next hand contributes the yellow stone and an over-grade blue stone.
+  g.phase='build';g.wave++;
+  const second=draw(app,[3,1,6,5,4]);
+  assert.deepEqual(state().matches.map(m=>m.status),['match','high','match']);
+  assert.equal(state().ready,false);assert.match(app.watchSummary(),/可降/);
+  const retained=g.towers[0];
+  assert.deepEqual(app.offerList(retained,spec.id),[]);
+  app.lower(second[1]);
+  assert.equal(state().ready,true);assert.match(app.watchSummary(),/可製作/);
+  const [offer]=app.offerList(retained,spec.id);
+  assert.equal(offer.o.recipeIndex,spec.index);
+  app.commit(retained,offer.o);
+  assert.equal(g.phase,'ready');assert.equal(g.towers[0].type,spec.recipe.type);
+  assert.equal(g.towers[0].x,retained.x);assert.equal(g.prePick.draft.length,5);
+  assert.equal(state().count,0);
+  app.undo();
+  assert.equal(app.g.phase,'pick');assert.equal(state().ready,true);
+  app.watch('r.0');assert.equal(app.watchSummary(),'');
+});
+
+test('A marked slate requires a complete current hand with distinct copies of repeated colors',()=>{
+  const app=game(),{g,TD}=app,spec=app.craftSpec('s.2');
+  const state=()=>app.materialState(spec);
+  app.watch(spec.id);
+  g.towers.push(gem(1,7));
+  const draft=draw(app,[5,7,3,1,7]);
+  assert.equal(state().count,4);assert.equal(state().ready,true);
+  assert(TD.undo(g));
+  assert.deepEqual(state().matches.map(m=>m.status),['match','match','match','missing']);
+  assert.equal(state().ready,false);assert.equal(state().count,3);
+  assert.equal(app.materialState(app.craftSpec('s.0')).ready,false);
+  assert(TD.place(g,7,0));
+  const [offer]=app.offerList(draft[0],spec.id);
+  assert(offer.isSlate);assert.equal(offer.o.parts.length,4);
+  assert.deepEqual(app.offerList(g.towers[0],spec.id),[]);
+  app.cast(draft[0],offer.index);
+  assert.equal(g.phase,'ready');assert.equal(g.towers.length,1);
+  assert.equal(g.rocks.length,5);assert.equal(g.rocks[0].rank,3);
+  assert.equal(g.prePick.draft.length,5);assert.equal(state().count,0);
+  app.undo();
+  assert.equal(app.g.rocks.length,0);assert.equal(state().ready,true);
+});
+
+test('Same-grade groups track eligible pairs and quads, with full-grade and partial hands omitted',()=>{
+  const app=game(),{g,TD}=app;
+  g.towers.push(gem(1,3,4),gem(2,3,4),gem(8,0,6),gem(9,0,6),gem(10,3,4));
+  const draft=draw(app,[4,0,1,3,6]);
+  assert.deepEqual(app.matchGroups().map(([id,list])=>[id,list.length]),[['p.3.4',4]]);
+  const offers=app.offerList(draft[3],'p.3.4');
+  assert.equal(offers.filter(a=>a.o.kind==='quad').length,1);
+  assert.equal(offers.filter(a=>a.o.kind==='pair').length,3);
+  assert(TD.undo(g));
+  assert.equal(app.matchGroups()[0][1].length,3);
+  assert.deepEqual(app.offerList(draft[3],'p.3.4'),[]);
 });

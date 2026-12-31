@@ -5,6 +5,14 @@ const path=require('node:path');
 const TD=new Function(['path.js','gems.js','engine.js'].map(f=>fs.readFileSync(path.join(__dirname,'..','src','td',f),'utf8')).join('\n')+'\nreturn TD;')();
 const stone=(type,x=6,y=13,level=1)=>({x,y,type,level,target:0,kills:0,cooldown:0});
 const clone=o=>JSON.parse(JSON.stringify(o));
+test('All six grades keep slowdown and armor reduction in bounds',()=>{
+ for(let type=0;type<TD.types.length;type++)for(let level=1;level<=6;level++){
+  const stats=TD.stats(type,level);
+  assert(stats.shred>=0&&stats.shred<=1);
+  assert(stats.slow>=0&&stats.slow<1);
+ }
+ assert.equal(TD.stats(14,6).shred,1);
+});
 function advance(g,emit){
   let frames=0;
   while(g.phase==='running'&&frames++<30000)TD.step(g,1/60,emit);
@@ -41,7 +49,7 @@ test('On every expanded map, the first unblocked regular delivery takes 27–43 
 test('All eight opening gems and eight hybrids work alone, stable stats and economy',()=>{
  assert.equal(TD.types.length,16);
  for(let i=0;i<16;i++){
-  for(let l=1;l<5;l++){
+  for(let l=1;l<6;l++){
    const a=TD.stats(i,l),b=TD.stats(i,l+1);
    assert(b.damage>a.damage&&b.range>=a.range&&a.delay>0);
   }

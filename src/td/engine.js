@@ -39,13 +39,13 @@ const TD=(()=>{
     [22,3.65,.66,{splash:1.36,poison:14,aura:.26}]
   ];
   // On a 37×31 grid, base ranges span 5–8 cells. Area effects scale with the greater spacing of moving targets.
-  const levels=raw.map(([power,radius,period,fx])=>[1,1.75,3.05,5.35,9.4].map((factor,k)=>{
+  const levels=raw.map(([power,radius,period,fx])=>[1,1.75,3.05,5.35,9.4,16.5].map((factor,k)=>{
     const r=v=>Math.round(v*100)/100;
     return Object.freeze({
       damage:Math.round(power*factor),range:r(radius*1.7+.32*k),delay:period,
       splash:fx.splash?r(fx.splash*2.1+.165*k):0,slow:fx.slow?r(fx.slow+.035*k):0,
       duration:fx.slow?r(1.45+.15*k):0,poison:Math.round((fx.poison||0)*factor),poisonTime:2.4,
-      chain:fx.chain?fx.chain+Math.floor(k/2):0,multi:fx.multi||1,shred:fx.shred?r(fx.shred+.065*k):0,
+      chain:fx.chain?fx.chain+Math.floor(k/2):0,multi:fx.multi||1,shred:fx.shred?Math.min(1,r(fx.shred+.065*k)):0,
       aura:fx.aura?r(fx.aura+.04*k):0,auraRange:fx.aura?r(5.5+.34*k):0,
       antiair:fx.antiair||1,pierce:!!fx.pierce
     })
@@ -213,7 +213,7 @@ const TD=(()=>{
     const maxLives=[26,18,11][difficulty];
     const g={map,difficulty,phase:'build',wave:0,lives:maxLives,maxLives,cash:0,kills:0,leaks:0,
       towers:[],rocks:[],draft:[],enemies:[],spawned:0,total:0,roundKills:0,roundLeaks:0,
-      bonus:0,shardGain:0,endless:false,clock:0,next:0,uid:0,path:maps[map].path.map(a=>a.slice())};
+      bonus:0,endless:false,clock:0,next:0,uid:0,path:maps[map].path.map(a=>a.slice())};
     Gems.init(g,seed);
     if(forge)forge.init(g);
     return g
@@ -229,7 +229,12 @@ const TD=(()=>{
     for(const unit of info.groups)specs[unit.type]=unit;
     for(const e of g.enemies)if(e.speed===undefined)equip(e,specs[e.type]||units[e.type]);
     g.total=Math.max(g.spawned,order.length);
-    const battle={order,info,specs,attacks};
+    const pulses=forge?g.rocks.filter(forge.engraved).map(rock=>{
+      const s=forge.slabs[rock.slab];
+      rock.kills??=0;rock.cooldown??=0;
+      return {rock,...forge.pulse(rock,g.wave),bonus:s.values[rock.rank-1]}
+    }):[];
+    const battle={order,info,specs,attacks,pulses};
     battles.set(g,battle);
     return battle
   }
@@ -237,9 +242,10 @@ const TD=(()=>{
     if(g.phase!=='ready'||!g.path||g.path.length<2||g.draft.length)return false;
     const plan=roster(g,g.wave+1);
     g.wave++;g.endless=g.wave>WAVES;g.phase='running';
-    g.spawned=g.clock=g.next=g.roundKills=g.roundLeaks=g.bonus=g.shardGain=0;
+    g.spawned=g.clock=g.next=g.roundKills=g.roundLeaks=g.bonus=0;
     g.order=plan.order;
-    const {attacks}=prepare(g,plan);
+    const {attacks,pulses}=prepare(g,plan);
+    for(const {rock} of pulses)rock.cooldown=0;
     for(const t of g.towers){
       t.cooldown=0;t.haste=0;
       for(let i=0;i<g.towers.length;i++){
@@ -320,10 +326,31 @@ const TD=(()=>{
       seen.push(next);c=next
     }
   }
+  // Slates release one radial hit when a target enters, then wait for their
+  // own cooldown. An unused charge never accumulates extra hits.
+  function pulse(g,s,dt,emit){
+    const {rock,radius,bonus}=s;
+    rock.cooldown=Math.max(0,rock.cooldown-dt);
+    if(rock.cooldown>1e-8)return;
+    let triggered=false;
+    for(const e of g.enemies){
+      if(e.hp<=0||distance(rock,e)>radius*radius)continue;
+      if(!triggered){
+        triggered=true;rock.cooldown=s.delay;
+        emit({kind:'pulse',slab:rock.slab,rank:rock.rank,x:rock.x,y:rock.y,radius})
+      }
+      const armor=e.armor*(1-Math.max(e.shred,e.fieldShred));
+      const air=rock.slab===5&&e.air?1+bonus:1;
+      let amount=Math.max(1,Math.round(s.damage*air*(1-armor)*(1+e.shred*.24)));
+      // Breaking a weak shield cannot amplify the remaining HP damage.
+      if(rock.slab===4&&e.shield>0)amount+=bonus*Math.min(amount,e.shield/(1+bonus));
+      damage(g,rock,e,amount,emit)
+    }
+  }
   const ignore=()=>{};
   function step(g,dt,emit=ignore){
     if(g.phase!=='running'||!(dt>0))return;
-    const {order,info,specs,attacks}=battles.get(g)||prepare(g);
+    const {order,info,specs,attacks,pulses}=battles.get(g)||prepare(g);
     const path=info.air?maps[g.map].path:g.path;
     g.clock+=dt;
     if(g.spawned<g.total&&g.next<=g.clock){
@@ -363,13 +390,13 @@ const TD=(()=>{
       if(!enemy){t.cooldown=0;continue}
       t.cooldown+=s.delay/(1+t.haste);volley(g,t,i,enemy,s,emit)
     }
+    for(const s of pulses)pulse(g,s,dt,emit);
     let n=0;
     for(const e of g.enemies)if(e.hp>0)g.enemies[n++]=e;
     g.enemies.length=n;
     if(!n&&g.spawned===g.total){
       g.bonus=info.bonus-(g.roundLeaks?2:0);
       g.cash+=g.bonus;g.phase=g.wave===WAVES?'win':'build';
-      if(forge)forge.payout(g)
     }
   }
   return {W,H,WAVES,maps,types,stats,effective,units,create,start,step,preview,intel,air,...Gems}

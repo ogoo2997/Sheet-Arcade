@@ -9,10 +9,18 @@ const Gems=(()=>{
     [ 0, 7,45,43,5]
   ];
   const prices=[85,150,245,330,365];
+  // Parallel columns in each formula are the required species and exact grades.
+  // Each hybrid has its own early and advanced route.
   const recipes=[
-    [0,1,3],[1,2,4],[2,3,5],[3,4,6],
-    [4,5,7],[5,6,0],[6,7,1],[7,0,2]
-  ].map((needs,i)=>({type:8+i,needs}));
+    [[0,1,3],[1,1,1]], [[1,2,4],[1,2,1]],
+    [[2,3,5],[1,1,1]], [[3,4,6],[1,2,2]],
+    [[4,5,7],[1,2,1]], [[5,6,0],[1,1,1]],
+    [[6,7,1],[1,2,1]], [[7,0,2],[1,2,2]],
+    [[0,1,6],[4,3,2]], [[1,2,0],[3,4,3]],
+    [[2,7,5],[3,2,4]], [[3,5,6],[4,3,3]],
+    [[4,7,3],[4,3,2]], [[5,0,4],[3,4,3]],
+    [[6,1,7],[2,4,3]], [[7,2,0],[3,3,4]]
+  ].map(([needs,grades],i)=>({type:8+i%8,level:i<8?3:5,needs,grades}));
   const mutable=g=>g.phase==='build'||g.phase==='pick'||g.phase==='ready';
   const odds=g=>oddsTable[g.quality].slice();
   const qualityCost=g=>prices[g.quality]||0;
@@ -83,73 +91,116 @@ const Gems=(()=>{
     g.draft=[];g.draws=[];g.phase='ready';
     return true;
   }
+  const fullHand=g=>g.phase==='pick'&&g.draft.length===5;
+  function canDowngrade(g,t){
+    return !!(mutable(g)&&t&&t.type<8&&t.level>1&&!t.mastery&&
+      (g.towers.includes(t)||(fullHand(g)&&g.draft.includes(t))));
+  }
+  function downgrade(g,t){
+    if(!canDowngrade(g,t))return false;
+    t.level--;
+    // Undoing a placement and moving that draw must not undo a cut.
+    const i=g.draft.indexOf(t);
+    if(i>=0)g.draws[i]={type:t.type,level:t.level};
+    return true;
+  }
   function options(g,anchor){
     if(!mutable(g)||!anchor)return [];
-    const fromDraft=g.phase==='pick'&&g.draft.length===5&&g.draft.includes(anchor);
-    if(!fromDraft&&!g.towers.includes(anchor))return [];
-    const pool=(fromDraft?g.draft.concat(g.towers):g.towers).filter(p=>p!==anchor);
+    const hand=fullHand(g);
+    if(!g.towers.includes(anchor)&&!(hand&&g.draft.includes(anchor)))return [];
+    const pool=(hand?g.towers.concat(g.draft):g.towers).filter(p=>p!==anchor);
     const out=[];
-    if(anchor.level<5){
-      for(const p of pool){
-        if(p.type===anchor.type&&p.level===anchor.level)
-          out.push({type:anchor.type,level:anchor.level+1,parts:[anchor,p],kind:'pair'});
-      }
+    // Using different physical copies can consume different retained towers.
+    // Emit each unordered set exactly once while keeping the chosen anchor first.
+    const peers=pool.filter(p=>p.type===anchor.type&&p.level===anchor.level);
+    function merge(kind,gain,...others){
+      const parts=[anchor,...others];
+      const offer={kind,type:anchor.type,level:anchor.level+gain,parts};
+      const mastery=Math.max(...parts.map(p=>p.mastery||0));
+      if(mastery)offer.mastery=mastery;
+      out.push(offer);
     }
-    for(const recipe of recipes){
-      const needs=recipe.needs.slice(),n=needs.indexOf(anchor.type);
-      if(n<0)continue;
-      needs.splice(n,1);
-      const parts=[anchor];
-      function match(i,floor){
-        if(i===needs.length){
-          // A mastered ingredient carries its highest refinement into the
-          // hybrid. Unrefined recipes still use their usual average tier.
-          const mastery=Math.max(...parts.map(p=>p.mastery||0));
-          const level=mastery?5:Math.round(parts.reduce((v,p)=>v+p.level,0)/parts.length);
-          const offer={type:recipe.type,level,parts:parts.slice(),kind:'recipe'};
-          if(mastery)offer.mastery=mastery;
-          out.push(offer);
-          return;
-        }
-        for(let j=floor;j<pool.length;j++){
-          const p=pool[j];
-          if(p.type!==needs[i]||parts.includes(p))continue;
-          parts.push(p);
-          match(i+1,needs[i]===needs[i+1]?j+1:0);
-          parts.pop();
-        }
-      }
-      match(0,0);
+    if(anchor.level<6)for(const p of peers)merge('pair',1,p);
+    if(anchor.level<=4){
+      for(let a=0;a<peers.length-2;a++)
+        for(let b=a+1;b<peers.length-1;b++)
+          for(let c=b+1;c<peers.length;c++)merge('quad',2,peers[a],peers[b],peers[c]);
+    }
+    recipes.forEach(({type,level,needs,grades},recipeIndex)=>{
+      const chosen=needs.indexOf(anchor.type);
+      if(chosen<0||grades[chosen]!==anchor.level)return;
+      // Each formula has three distinct species. Require an exact match even
+      // for the anchor, so an expensive ingredient is never silently downgraded.
+      const [left,right]=needs.map((id,i)=>i===chosen?null:
+        pool.filter(p=>p.type===id&&p.level===grades[i])).filter(Boolean);
+      for(const a of left)for(const b of right)
+        out.push({type,level,parts:[anchor,a,b],kind:'recipe',recipeIndex});
+    });
+    if(hand&&g.towers.includes(anchor)){
+      // Group options which leave this round's pick intact ahead of those
+      // which would spend it. No material set is selected automatically.
+      const usesPick=o=>o.parts.some(p=>g.draft.includes(p));
+      out.sort((a,b)=>Number(usesPick(a))-Number(usesPick(b)));
     }
     return out;
   }
+  const sameParts=(a,b)=>a.length===b.length&&a.every((p,i)=>p===b[i]);
   function combine(g,anchor,offer){
     if(!Array.isArray(offer?.parts))return false;
     // Validate against the current board. Never accept stale parts or a
     // client-supplied output level after a reroll or another synthesis.
     const valid=options(g,anchor).find(o=>o.type===offer.type&&o.level===offer.level&&
-      o.parts.length===offer.parts.length&&o.parts.every((p,i)=>p===offer.parts[i]));
+      o.kind===offer.kind&&o.recipeIndex===offer.recipeIndex&&sameParts(o.parts,offer.parts));
     if(!valid)return false;
-    const consume=new Set(valid.parts),draftPick=g.draft.includes(anchor);
+    const consume=new Set(valid.parts),draftPick=g.draft.some(p=>consume.has(p));
     const result=stone(anchor.x,anchor.y,valid);
     if(valid.mastery)result.mastery=valid.mastery;
     result.kills=valid.parts.reduce((n,t)=>n+t.kills,0);
     result.target=anchor.target;
+    g.rocks.push(...g.towers.filter(t=>t!==anchor&&consume.has(t)).map(rock));
     g.towers=g.towers.filter(t=>!consume.has(t));
     g.towers.push(result);
     if(draftPick){
       g.rocks.push(...g.draft.filter(p=>p!==anchor).map(rock));
-      g.rocks.push(...valid.parts.filter(p=>!g.draft.includes(p)).map(rock));
       g.draft=[];g.draws=[];g.phase='ready';
-    }else{
-      g.rocks.push(...valid.parts.filter(p=>p!==anchor).map(rock));
     }
+    return true;
+  }
+  function slabOptions(g,anchor){
+    if(!fullHand(g)||!g.draft.includes(anchor)||typeof Forge==='undefined')return [];
+    const offers=[];
+    Forge.patterns.forEach(({slab,rank,needs},patternIndex)=>{
+      const at=needs.indexOf(anchor.type);
+      if(at<0)return;
+      // The entire hand becomes rock. Duplicate copies of any ingredient
+      // therefore lead to one identical result at the same chosen anchor.
+      const parts=[anchor];
+      for(let i=0;i<needs.length;i++){
+        if(i===at)continue;
+        const part=g.draft.find(p=>p.type===needs[i]&&!parts.includes(p));
+        if(!part)return;
+        parts.push(part);
+      }
+      offers.push({slab,rank,parts,patternIndex});
+    });
+    return offers;
+  }
+  function castSlab(g,anchor,offer){
+    if(!Array.isArray(offer?.parts))return false;
+    const valid=slabOptions(g,anchor).find(o=>o.slab===offer.slab&&o.rank===offer.rank&&
+      o.patternIndex===offer.patternIndex&&sameParts(o.parts,offer.parts));
+    if(!valid)return false;
+    for(const p of g.draft){
+      const r=rock(p);
+      if(p===anchor)Object.assign(r,{slab:valid.slab,rank:valid.rank,kills:0});
+      g.rocks.push(r);
+    }
+    g.draft=[];g.draws=[];g.phase='ready';
     return true;
   }
   function remove(g,x,y){
     if(!mutable(g))return false;
     const at=t=>t.x===x&&t.y===y;
-    if(g.rocks.some(r=>at(r)&&r.slab!=null))return false;
     const field=g.rocks.some(at)?'rocks':g.towers.some(at)?'towers':null;
     if(!field)return false;
     const next=g[field].filter(t=>!at(t)),path=Route.find({...g,[field]:next});
@@ -157,5 +208,6 @@ const Gems=(()=>{
     g[field]=next;g.path=path;
     return true;
   }
-  return {init,place,undo,keep,reroll,quality,qualityCost,rerollCost,odds,recipes,options,combine,remove};
+  return {init,place,undo,keep,reroll,quality,qualityCost,rerollCost,odds,recipes,
+    options,combine,canDowngrade,downgrade,slabOptions,castSlab,remove};
 })();

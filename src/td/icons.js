@@ -28,7 +28,7 @@ const cuts=['#ec4660','#3484e9','#13aa76','#f5b126','#a55ae7','#95accc','#20bcd1
 const labels=['整批處理','延緩流速','持續處理','連鎖反應','空運加成','快速單件','加強後續處理','周邊加速','整批延緩','持續降速','多線處理','連鎖強化','空運加速','重件分揀','降速增效','持續增效'];
 const codes=['紅','藍','綠','黃','紫','鑽','海','蛋','焰','翠','蜂','雷','星','隕','汐','蝕'];
 const difficultyNames=['輕量','標準','高負載'];
-const rank=n=>['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'][n]||'';
+const rank=n=>['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ'][n]||'';
 const tag=(t)=>towerName(t.type)+' '+rank(t.level)+(t.mastery?' +'+t.mastery:'');
 function jewel(i,size=24){
  if(deep())return '<i class="colorchip" style="background:'+tints[i]+'"></i>';

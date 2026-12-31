@@ -65,7 +65,7 @@ function formula(){
    const f=towerStats(t);
    value=tag(t)+'　｜　'+descOf(t.type)+'　｜　'+word('處理量','傷害')+' '+f.damage+'　'+word('範圍','射程')+' '+fixed(f.range)+' 格　間隔 '+fixed(f.delay,3)+' 秒'
   }else if(t?.slab!=null)value=slabTitle(t)+'　｜　'+slabEffect(Forge.slabs[t.slab],t.rank);
-  else if(t)value=word('封存格，點選可加工或拆除。','石牆可改變地面路線，整備期間可刻製石板或拆除。');
+  else if(t)value=word('封存格，點選可拆除。','石牆可以拆除。石板只能使用本波的五顆寶石製作。');
   else if(stopAt(x,y)>=0)value='固定節點，必須保持暢通。';
   if(deep())value='=SUMIF(取樣清單!B:B,"'+coord(x,y)+'",取樣清單!F:F)'
  }
@@ -115,6 +115,14 @@ function paint(){
  lastPaint=performance.now();if(lastPaint-lastMiniTime>85||!active())drawMini();ctx.clearRect(0,0,bw,bh);rangePaint();
  ctx.textBaseline='middle';ctx.textAlign='center';
  if(!deep())for(const e of effects){
+  if(e.kind==='pulse'){
+   const s=Forge.slabs[e.slab],u=e.age/e.duration;
+   ctx.save();ctx.globalAlpha=.65*(1-u);
+   ctx.beginPath();ctx.ellipse(X(e.x),Y(e.y),cw*e.radius*(.32+.68*u),ch*e.radius*(.32+.68*u),0,0,Math.PI*2);
+   ctx.lineWidth=isPlay()?2:1;ctx.strokeStyle=s.color;ctx.fillStyle=s.color+'1f';
+   if(!isPlay())ctx.setLineDash([3,3]);
+   ctx.fill();ctx.stroke();ctx.restore();continue
+  }
   if(e.kind!=='shot')continue;
   ctx.save();const u=e.age/e.duration,col=tints[e.type];ctx.globalAlpha=1-u;
   ctx.beginPath();ctx.moveTo(X(e.x),Y(e.y));ctx.lineTo(X(e.tx),Y(e.ty));ctx.strokeStyle=col;ctx.lineWidth=isPlay()?2.6:1.3;ctx.stroke();
@@ -155,7 +163,7 @@ function paint(){
   rect(x-w/2+1,y+h/2-2,(w-2)*ratio,2.7,0,ratio>.55?'#269570':ratio>.25?'#e09220':'#db503f')
  }
  if(!deep())for(const e of effects){
-  if(e.kind==='shot')continue;
+  if(e.kind==='shot'||e.kind==='pulse')continue;
   const u=e.age/e.duration,x=X(e.x),y=Y(e.y)-ch*(.35+.62*u);
   ctx.save();ctx.globalAlpha=Math.min(1,2-2*u);ctx.font='bold 13px "Segoe UI",sans-serif';
   const val=(e.kind==='kill'?'+':'−')+e.value;

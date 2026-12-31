@@ -52,7 +52,8 @@ test('Intel describes the actual roster, full HP with shields, leakage and payou
     assert.equal(g.phase,n===20?'win':'build');
     assert.equal(g.spawned,info.count);assert.equal(hp,info.hp);
     assert.equal(bounty,info.totalBounty);assert.equal(g.lives,1000-info.leak);
-    assert.equal(g.cash,info.bonus-2);assert.equal(g.shards,Forge.yieldFor(n,false));
+    assert.equal(g.cash,info.bonus-2);
+    assert(!('shards' in g));
   }
   assert.equal(orders.size,20);assert.equal(uniqueBosses.size,12);
 });
@@ -114,7 +115,9 @@ test('Runner resists both field and gem, strongest slow applies, armor shred nev
     const armored=h.enemies[0],s=TD.stats(6,level);
     const shred=Math.max(s.shred,Forge.slabs[3].values[2]);
     assert.equal(armored.type,2);
-    assert.equal(armored.maxHp-armored.hp,Math.round(s.damage*(1-armored.armor*(1-shred))*(1+s.shred*.24)));
+    const factor=(1-armored.armor*(1-shred))*(1+s.shred*.24);
+    const pulse=Forge.pulse(breaker,26);
+    assert.equal(armored.maxHp-armored.hp,Math.round(s.damage*factor)+Math.round(pulse.damage*factor));
   }
 });
 
@@ -132,8 +135,10 @@ test('Wave 40 pays the perfect bonus once and JSON restoration reproduces enhanc
   Forge.init(restored);advance(g,e=>a.push(e));advance(restored,e=>b.push(e));
   assert.deepEqual(a,b);assert.deepEqual(g,restored);
   assert.equal(g.kills,info.count);assert.equal(g.phase,'build');
-  assert.equal(g.cash,info.totalBounty+info.bonus);assert.equal(g.shardGain,4);
-  TD.step(g,1);assert.equal(g.shards,4);
+  assert.equal(g.cash,info.totalBounty+info.bonus);
+  const settled=g.cash;
+  TD.step(g,1);assert.equal(g.cash,settled);
+  assert(!('shards' in g));
 });
 
 test('Legacy running saves retain their roster and settle even with a mismatched spawn count',()=>{
@@ -147,13 +152,14 @@ test('Legacy running saves retain their roster and settle even with a mismatched
     assert(incoming.groups.every(c=>c.type<5));
     TD.step(old,.1);
     const saved=clone(old);
-    for(const key of ['shards','shardWave','shardGain','research'])delete saved[key];
+    delete saved.research;
     for(const key of ['speed','armor','shield','maxShield','resist','regen','bounty','leak','fieldShred','fieldSlow'])
       delete saved.enemies[0][key];
     advance(saved);
     assert.equal(saved.phase,'build');assert.equal(saved.roundLeaks,total);
     assert.equal(saved.lives,1000-incoming.leak);
-    assert.equal(saved.shardGain,1);assert.equal(saved.shards,29);
+    assert.equal(saved.cash,incoming.bonus-2);
+    assert.deepEqual(saved.research,[0,0,0]);
     saved.phase='ready';assert(TD.start(saved));
     assert(saved.order.includes('7'));
   }
@@ -161,8 +167,75 @@ test('Legacy running saves retain their roster and settle even with a mismatched
 
 test('Falling on a boss wave does not award a completion bonus or repeat the prior payout',()=>{
   const g=TD.create(0,1,78);
-  Object.assign(g,{wave:39,phase:'ready',lives:1,shards:8,shardGain:2,shardWave:39});
+  Object.assign(g,{wave:39,phase:'ready',lives:1,cash:88});
   assert(TD.start(g));advance(g);
   assert.equal(g.phase,'lost');assert.equal(g.bonus,0);
-  assert.equal(g.shards,8);assert.equal(g.shardGain,0);
+  assert.equal(g.cash,88);assert(!('shardGain' in g));
+});
+
+test('Each slate can defend a wave on its own and owns exactly the kills and bounties it dealt',()=>{
+  for(let slab=0;slab<Forge.slabs.length;slab++)for(let rank=1;rank<=3;rank++){
+    const r={x:5,y:13,slab,rank};
+    const g=launch(1,[],[r]),events=[];
+    const start=Forge.pulse(r,1);
+    assert(start.damage<Forge.pulse(r,20).damage);
+    assert(Forge.pulse(r,20).damage<Forge.pulse(r,40).damage);
+    assert.equal(start.radius,Forge.slabs[slab].ranges[rank-1]);
+    advance(g,e=>events.push(e));
+    assert.equal(g.phase,'build');assert.equal(g.towers.length,0);
+    assert.equal(g.kills,8);assert.equal(g.kills,r.kills);
+    assert.equal(g.cash,52);assert.equal(events.filter(e=>e.kind==='kill').length,8);
+    assert(events.some(e=>e.kind==='pulse'&&e.slab===slab&&e.rank===rank&&e.radius===start.radius));
+    assert(!events.some(e=>e.kind==='shot'));
+  }
+});
+
+test('Pulses hit all live targets in range, stop outside, and never accumulate idle charges',()=>{
+  const r={x:1,y:13,slab:1,rank:2};
+  const g=launch(21,[],[r]),events=[];
+  const tick=()=>TD.step(g,1/60,e=>events.push(e));
+  tick();
+  const e=g.enemies[0],cooldown=r.cooldown;
+  assert.equal(events.length,1);assert.equal(events[0].kind,'pulse');
+  assert.equal(cooldown,Forge.pulse(r,21).delay);
+  const shield=e.shield;
+  tick();
+  assert.equal(events.length,1);assert.equal(shield,e.shield);
+  g.next=1000;
+  while(g.enemies.length)tick();
+  assert(!r.cooldown);
+  events.length=0;
+  const a={...e,hp:9999,dist:0,shield:0},b={...a,id:2,dist:.4},c={...a,id:3,dist:8};
+  g.enemies.push(a,b,c);
+  tick();tick();
+  assert.equal(events.length,1);
+  assert(a.hp<9999);assert.equal(a.hp,b.hp);assert.equal(c.hp,9999);
+});
+
+test('Moon pulses spend their bonus only against shields, including a partially broken shield',()=>{
+  for(const shield of [0,24,3000]){
+    const r={x:0,y:13,slab:4,rank:2};
+    const g=launch(21,[],[r]);
+    r.cooldown=1;
+    TD.step(g,1/60);
+    const e=g.enemies[0];
+    e.shield=shield;r.cooldown=0;
+    const power=Math.round(Forge.pulse(r,21).damage*(1-e.armor));
+    const multiplier=1+Forge.slabs[r.slab].values[r.rank-1];
+    TD.step(g,1/60);
+    close(e.shield,Math.max(0,shield-power*multiplier));
+    close(e.maxHp-e.hp,Math.max(0,power-shield/multiplier));
+  }
+});
+
+test('Thunder pulses hit ground and air with a bonus only on flight waves',()=>{
+  for(const n of [18,22]){
+    const r={x:0,y:13,slab:5,rank:1};
+    const g=launch(n,[],[r]);
+    TD.step(g,1/60);
+    const e=g.enemies[0],power=Forge.pulse(r,n).damage;
+    assert.equal(e.air,n===18);
+    const mult=e.air?1+Forge.slabs[5].values[0]:1;
+    assert.equal(e.maxHp-e.hp,Math.round(power*(1-e.armor)*mult));
+  }
 });

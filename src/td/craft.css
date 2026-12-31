@@ -1,0 +1,61 @@
+.labHeader button{padding-inline:10px}
+.cutRow,.cutName,.cutParts,.cutChip,.cutControls,.cutHand,.cutHand span,.cutWatch,.cutCommit,.cutChoices button{display:flex;align-items:center}
+.cutRow{display:grid;grid-template-columns:28% 1fr auto;gap:10px;min-height:60px;padding:9px 10px;border-bottom:1px solid #dfe7e3}
+.cutRow.complete{background:#f6fbf8;box-shadow:inset 3px 0 #159260}
+.cutName{gap:8px;min-width:0}
+.cutName svg,.cutName .stamp,.cutChoices svg,.cutChip svg{flex:none}
+.cutName small{font-size:11.5px;line-height:1.4}
+.cutParts{gap:4px;flex-wrap:wrap}
+.cutChip{font-size:12px;padding:4px 6px;gap:4px;border:1px solid #dce3de;border-radius:4px;color:#536257;background:#f6f8f7;white-space:nowrap}
+.cutChip em{font-size:10px;font-style:normal;color:#718078}
+.cutChip.match,.cutChip.match em{background:#e4f6eb;color:#176447;border-color:#9bcdb3}
+.cutChip.high,.cutChip.high em{background:#fff4d6;color:#7c4b07;border-color:#d9be7d}
+.cutControls{gap:6px}
+.cutControls button,.cutRow button.primary,.cutChoices button{border:1px solid var(--hair);font-size:12px;padding:6px 9px}
+.cutControls button:last-child{min-width:86px}
+.cutControls .marked{color:#805511;border-color:#b79b52;background:#fff7df}
+.cutControls .pending:disabled{opacity:1;color:var(--sub);background:#f3f5f4;border-color:#e1e7e2}
+.cutHand{display:grid;grid-template-columns:repeat(5,1fr);padding-block:8px;background:#f9fbf9;gap:2px}
+.cutHand span{gap:7px;justify-content:center;font-size:12px}
+.cutHand span+span{border-left:1px solid var(--hair)}
+.cutHand .noSlot{color:#90a097}
+.lab .cutEmpty,.lab .cutGuide{margin:9px 0 0;color:var(--sub);font-size:12px}
+.lab .cutGuide{padding:6px 10px;background:#fffbec;border-left:3px solid #dcc580;color:#785525}
+.cutWatch{flex-wrap:wrap;white-space:normal;background:#fffcf1;color:#75511b;font-size:12px;margin-top:10px;gap:6px;width:100%;justify-content:start;border:1px solid #e4d4ac;padding:8px 9px}
+.cutWatch small{margin-left:auto}
+.cutWatch .cutParts{width:100%}
+.cutWatch .cutChip{font-size:11px;padding:3px;gap:2px}
+.cutWatch svg{flex:none}
+.cutWatch .cutChip svg{width:13px}
+.cutLower{border-color:#d5ded8;color:#4f6057;margin-top:6px;padding-block:4px;font-size:12px}
+.cutCommit{color:var(--pine);align-self:flex-end;font-size:12px;font-weight:600}
+.cutChoices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cutChoices button{justify-content:flex-start;gap:8px;text-align:left;white-space:normal}
+.cutChoices button svg:last-child{margin-left:auto}
+.cutChoices small{display:block;color:var(--sub)}
+.labSelect .dhead{z-index:1}
+.labSelect .offername{flex-wrap:wrap}
+.labSelect .offer .parts{flex-wrap:wrap}
+.inv .stamp{width:20px;height:20px;border-radius:2px;font-size:12px}
+.gslot .ways{font-size:10px;margin-left:4px}
+@media(max-width:760px){
+ .labHeader{justify-content:space-around}
+ .labHeader button{font-size:12px;padding:9px 3px}
+ .labHeader .labWallet{justify-content:flex-start;padding:3px;margin:0}
+ .cutRow{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:9px 5px}
+ .cutRow>div:nth-child(2){grid-column:1/-1;grid-row:2}
+ .cutControls{gap:4px}
+ .cutControls button,.cutRow button.primary{padding:5px;font-size:11px}
+ .cutControls button:last-child{min-width:65px}
+ .cutName{gap:5px;font-size:12px}.cutName small{font-size:11px}
+ .cutChip{font-size:11px;padding:3px}.cutHand span{gap:3px;flex-direction:column;font-size:11px}
+ .cutChoices{grid-template-columns:1fr}
+ .labHeading>span{flex:1;text-align:right}
+}
+@media(max-width:410px){
+ .labHeader{display:grid;grid-template-columns:repeat(3,1fr)}
+ .labHeader .labWallet{position:absolute;right:44px;top:9px;width:auto;border:none}
+ .labWallet span,.labWallet b{color:#fff}
+ .lab .dhead h2 span{display:none}
+ .lab .labHeading{font-size:11px}
+}

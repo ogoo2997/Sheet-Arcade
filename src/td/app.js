@@ -31,7 +31,7 @@ let toastId,saved=null,dirty=false,lastWrite=0,lag=0,lastFrame=0,meterTime=0;
 let sleeping=true,frameId=null;
 function validSheet(z){
  if(!Array.isArray(z.draft)||!Array.isArray(z.rocks)||!Array.isArray(z.draws)||!Number.isInteger(z.quality)||z.quality<0||z.quality>5)return false;
- if(!z.towers.concat(z.draft).every(t=>Number.isInteger(t.type)&&TD.types[t.type]&&Number.isInteger(t.level)&&t.level>=1&&t.level<=5))return false;
+ if(!z.towers.concat(z.draft).every(t=>Number.isInteger(t.type)&&TD.types[t.type]&&Number.isInteger(t.level)&&t.level>=1&&t.level<=6))return false;
  const path=Route.find(z);if(!path)return false;
  z.path=path;Forge.init(z);return true
 }
@@ -93,17 +93,17 @@ function cellClick(x,y){
  if(stopAt(x,y)>=0)return toast('出入口與必經點不可占用。');
  if(g.phase!=='build'){
   resetPointer();refresh(false);
-  if(g.phase==='pick')toast(word('請手動選取一筆樣品，再決定保留或合成。','請選一顆本波寶石保留或合成。'));
+  if(g.phase==='pick')toast(word('請選取一筆樣品保留、合成或加工。','請選擇保留、合成或製作石板。'));
   return
  }
  if(!TD.place(g,x,y))return toast('無法連通全部必經點，這格未放置。');
  delete g.memo;resetPointer();focusCell={x,y};refresh();
- if(g.phase==='pick')toast(word('5 筆取樣完成，請自行選樣。','已抽滿 5 顆，請自行選擇保留或合成。'),1650)
+ if(g.phase==='pick')toast(word('5 筆取樣完成，請自行選樣。','已抽滿 5 顆，可保留、合成或製作石板。'),1650)
 }
 function commitGem(option=null){
  const t=selection;
  if(!canEdit()||!t)return;
- const before=snapshot(),picking=isDraft(t);
+ const before=snapshot(),picking=option?option.parts.some(isDraft):isDraft(t);
  const success=option?TD.combine(g,t,option):TD.keep(g,t);
  if(!success)return toast('目前的材料無法執行這項操作。');
  if(picking)g.prePick=before;
@@ -114,15 +114,16 @@ function commitGem(option=null){
 function removeItem(){
  if(!canEdit()||!selection)return;
  const before=snapshot();
- if(selection.slab!=null||!TD.remove(g,selection.x,selection.y))return;
+ if(!TD.remove(g,selection.x,selection.y))return;
  g.memo=before;resetPointer();refresh();toast('已拆除，動線已重新計算。',1200)
 }
 function removeConfirm(){
  if(!canEdit()||!selection)return;
- if(selection.slab!=null)return openLab('slab');
+ const isSlate=selection.slab!=null;
+ if(g.phase==='ready'&&g.towers.length+slateCount()===1&&(isSlate||g.towers.includes(selection)))return toast('開始前至少要保留一件成品。');
+ if(isSlate)return popup('拆除確認','<p>要拆除 '+pos(selection)+' 的'+slabTitle(selection)+' 嗎？移除後格位會清空，材料不會退回。</p><div class="endactions">'+btn('close','','取消')+btn('removeYes','wipe','拆除','primary')+'</div>');
  if(g.rocks.includes(selection))return removeItem();
  if(g.towers.includes(selection)){
-  if(g.phase==='ready'&&g.towers.length===1)return toast('開始批次前至少要保留一顆成品。');
   popup('拆除確認','<p>要移除 '+pos(selection)+' 的'+towerName(selection.type)+'並清空格位嗎？拆除不會退還材料。</p><div class="endactions">'+btn('close','','取消')+btn('removeYes','wipe','拆除','primary')+'</div>')
  }
 }
@@ -143,7 +144,7 @@ function batch(){
  if(cover||dialog.open)return;
  if(g.phase==='lost'||g.phase==='win')return resultBox();
  if(g.phase==='build')return toast('本批還有 '+(5-g.draft.length)+' 格尚未放置。');
- if(g.phase==='pick')return toast('請選取本批樣品，按「保留」或「合成」。');
+ if(g.phase==='pick')return toast('請選擇保留、合成或製作石板。');
  if(g.phase==='running'){paused=!paused;lag=0}
  else{
   const before=g.prePick||snapshot();
@@ -155,10 +156,10 @@ function batch(){
 }
 function finishWave(){
  const ended=['lost','win'].includes(g.phase);
- g.records.push({n:g.wave,k:g.roundKills,l:g.roundLeaks,b:g.bonus,gain:g.income,shards:g.phase==='lost'?0:g.shardGain,life:g.lives,money:g.cash});
+ g.records.push({n:g.wave,k:g.roundKills,l:g.roundLeaks,b:g.bonus,gain:g.income,slates:slateCount(),life:g.lives,money:g.cash});
  if(g.phase!=='lost'){book.best[g.map]=Math.max(book.best[g.map],g.wave);delete g.retry}
  resetPointer();paused=false;lag=0;
- if(!ended)toast('第 '+two(g.wave)+word(' 批',' 波')+'完成　收入 +'+(g.income+g.bonus)+'　·　'+word('餘料','碎片')+' +'+g.shardGain,2600);
+ if(!ended)toast('第 '+two(g.wave)+word(' 批',' 波')+'完成　收入 +'+(g.income+g.bonus)+'　·　'+word('餘額 ','金幣 ')+g.cash,2600);
  refresh();if(ended)resultBox();else if(g.wave===40)eliteBox()
 }
 function retryWave(){
@@ -192,7 +193,7 @@ function toggleCover(to=!cover){
 }
 function refresh(store=true){
  document.body.dataset.mode=cover?'report':['lite','num','td'][style];
- if(!cover)cleanGoals();
+ if(!cover){cleanGoals();if(g.watch&&!craftSpec(g.watch))delete g.watch}
  if(store)save();
  chromeUI();syncZoom();
  if(cover){reportUpdate();return}
@@ -200,7 +201,7 @@ function refresh(store=true){
 }
 function fx(event){
  if(event.kind==='kill')g.income+=event.value;
- if(!deep()&&effects.length<150)effects.push({...event,age:0,duration:event.kind==='shot'?.19:.53})
+ if(!deep()&&effects.length<150)effects.push({...event,age:0,duration:event.kind==='shot'?.19:event.kind==='pulse'?.32:.53})
 }
 function frame(now){
  if(sleeping)return;
