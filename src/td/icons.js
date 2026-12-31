@@ -25,13 +25,13 @@ const icon=(id,size=17)=>'<svg aria-hidden="true" width="'+size+'" height="'+siz
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const tints=['#c23849','#2360bb','#137755','#b4740a','#7942ad','#47648e','#007e99','#9a507d','#506277','#00866a','#19734b','#bc2937','#493955','#b44724','#a77708','#97223f','#0e513d','#aa7011','#b84283','#478132','#008890'];
 const cuts=['#ec4660','#3484e9','#13aa76','#f5b126','#a55ae7','#95accc','#20bcd1','#dc84af','#b1c5d8','#24be92','#43b672','#ef3646','#514263','#fc6052','#ffc027','#cb1842','#126449','#ecaa17','#ff84c9','#93cd32','#14c8c7'];
-const labels=['整批處理','延緩流速','持續降速','多線處理','空運專用','陸運快件','高速分流','周邊加速','整批延緩','單件降速','三線處理','空運減阻','周邊增產 30%','大批分揀','大批降速','持續加熱','隨機停滯','單件減阻','陸運八倍','區域減速','陸運減阻'];
+const labels=['整批處理','延緩流速','持續降速','多線處理','空運專用','陸運快件','高速分流','周邊加速','整批延緩','單件降速','多線處理','空運減阻','周邊增產','大批分揀','大批降速','持續加熱','隨機停滯','單件減阻','陸運加急','區域減速','陸運減阻'];
 const codes=['紅','藍','翠','黃','紫','鑽','海','蛋','銀','玉','孔','晶','貓','星','彩','血','闇','金','粉','鈾','帕'];
 const gemLetters=['R','S','E','T','A','D','Q','O'];
 const gradeNames=['','碎裂','瑕疵','普通','無瑕','完美','巨型'];
 const difficultyNames=['輕量','標準','高負載'];
 const rank=n=>['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ'][n]||'';
-const titleOf=t=>t.evolved?word(towerName(t.type)+'・進階',TD.types[t.type].evolution?.name||towerName(t.type)):towerName(t.type);
+const titleOf=t=>t.evolved?word(towerName(t.type)+(t.evolved===2?'・二次加工':'・進階'),TD.evolution(t)?.name||towerName(t.type)):towerName(t.type);
 const tag=(t)=>titleOf(t)+' '+rank(t.level)+(t.mastery?' +'+t.mastery:'');
 // The compact labels keep recipe rows and inventory cells readable.
 const gemCode=t=>gemLetters[t.type]+t.level;
@@ -59,7 +59,8 @@ function jewel(i,size=24,evolved=false){
   svg+='<polygon fill="'+(d<33?'white':'#061835')+'" opacity="'+(d<33?.55-(d-14)/70:.10+(d-30)/90)+'" points="'+[p,shape[k],center[k],center[j]].join(' ')+'"/>'
  });
  svg+='<polygon fill="'+cuts[i]+'" points="'+center.join(' ')+'"/><path fill="#fff" opacity=".32" d="M'+center[0]+' L'+center[1]+' 12,12 '+center[center.length-1]+'Z"/><polygon fill="none" stroke="'+tints[i]+'" stroke-width=".65" points="'+shape.join(' ')+'"/>';
- if(evolved)svg+='<path d="M4 7L12 3L20 7L20 16L12 21L4 16Z" fill="none" stroke="#ffdb6a" stroke-width="2"/><path d="M12 4L14 10L19 12L14 14L12 20L10 14L5 12L10 10Z" fill="#fff8c5"/>';
+ if(evolved===2)svg+='<path d="M4 7L12 3L20 7L20 16L12 21L4 16Z" fill="none" stroke="#ffdb6a" stroke-width="2"/><path d="M5 9L9 12L12 6L15 12L19 9L17 16H7Z" stroke="#946003" stroke-width=".6" fill="#fff8b6"/>';
+ else if(evolved)svg+='<path d="M4 7L12 3L20 7L20 16L12 21L4 16Z" fill="none" stroke="#ffdb6a" stroke-width="2"/><path d="M12 4L14 10L19 12L14 14L12 20L10 14L5 12L10 10Z" fill="#fff8c5"/>';
  else if(i>=8)svg+='<path fill="#fff5d2" d="M12 3L14 9 20 11 14 14 12 20 10 14 4 11 10 9Z"/>';
  return svg+'</svg>'
 }

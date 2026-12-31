@@ -60,7 +60,7 @@ function statusLine(){
 }
 function stageInfo(){
  if(paused)return '已暫停　｜　按空白鍵繼續';
- if(g.phase==='running')return word('批次作業中','防守中')+'　｜　'+(TD.air(g.wave)?'空運依藍色虛線通行。':'可調整成品的優先順序。');
+ if(g.phase==='running')return word('批次作業中','防守中')+'　｜　'+(TD.air(g.wave,g)?'空運依藍色虛線通行。':'可調整成品的優先順序。');
  if(g.phase==='win'||g.phase==='lost')return '本次作業已結束，點選查看結算。';
  if(g.phase==='ready')return '已完成選樣，按「開始批次」或空白鍵啟動。';
  if(g.phase==='pick')return '選一筆保留，或按 C 合成、B 加工。未保留的格位會變成石牆。';
@@ -98,12 +98,19 @@ function detailSide(t){
  const s=towerStats(t),offers=TD.options(g,t),picking=draft&&g.phase==='pick',permanent=g.towers.includes(t);
  const attrs=[
   s.airOnly?'只對空':s.groundOnly?'只對地':'',
-  s.splash?'噴濺半徑 '+s.splash+' 格':'',s.multi>1?'同時 '+s.multi+' 個目標':'',
-  s.poison?'毒傷 '+s.poison+' / 秒':'',s.burn?'火傷 '+fixed(s.burn*s.damage)+' / 秒':'',
-  s.slow?'減速 '+percent(s.slow):'',s.shred?(s.groundShred?'對地扣防 ':'扣防 ')+percent(s.shred):'',
+  s.splash?'噴濺半徑 '+fixed(s.splash)+' 格':'',s.multi>=256?'射程內全體':s.multi>1?'同時 '+s.multi+' 個目標':'',
+  s.poison?'毒傷 '+s.poison+' / 秒 · '+s.poisonTime+' 秒':'',
+  s.slow?'減速 '+percent(s.slow)+' · '+fixed(s.duration)+' 秒':'',
+  s.armorCut?(s.armorRange?(s.airOnly?'對空':'對地')+'光環':'單體')+'扣甲 '+s.armorCut+' 點'+(s.armorRange?' · '+fixed(s.armorRange)+' 格':''):'',
   s.critChance?percent(s.critChance)+' 機率 '+s.crit+' 倍暴擊':'',
+  s.stunEvery?'每 '+s.stunEvery+' 擊凍結 '+s.stun+' 秒':'',
+  s.luck?percent(s.luck)+' 機率獲得 '+Math.floor(waveView()/2)+' 金幣':'',
   s.stunChance?percent(s.stunChance)+' 機率暈眩 '+s.stun+' 秒':'',
-  s.procChance?percent(s.procChance)+' 機率增傷 '+percent(s.procBonus):'',
+  s.nova?percent(s.procChance)+' 機率冰霜爆發 · 主目標 '+s.nova+'、周圍 '+s.novaRadius+' 格 '+s.novaSplash+' 傷害':'',
+  s.nova?'魔力 <b id="tmana">'+(g.phase==='running'?Math.floor(t.mana??s.manaMax):s.manaMax)+'</b> / '+s.manaMax+' · 消耗 '+s.manaCost+' · 每秒恢復 '+s.manaRegen:'',
+  s.zoneDps?'範圍傷害 '+fixed(s.zoneDps)+' / 秒 · '+fixed(s.zoneRange)+' 格':'',
+  s.zoneSlow?'範圍減速 '+percent(s.zoneSlow):'',
+  s.outerDps?'額外傷害 '+fixed(s.outerDps)+' / 秒 · '+fixed(s.outerRange)+' 格':'',
   s.aura?'攻速光環 +'+percent(s.aura)+' · '+s.auraRange+' 格':'',
   s.damageAura?'傷害光環 +'+percent(s.damageAura)+' · '+s.auraRange+' 格':'',
   s.powerBuff?'受傷害光環加成 +'+percent(s.powerBuff):'',
@@ -122,7 +129,7 @@ function detailSide(t){
  else if(draft)line+='<div class="smalltip">取滿 5 筆後即可保留或合成。點選其他空格可繼續取樣。</div>';
  else if(permanent){
   line+=btn(t.type<8?'lab:gems':'lab:up','up',towerAction(t)+(Forge.cost(t)?'　'+Forge.cost(t):''),'wideBtn enhance');
-  if(t.type>=8&&!t.evolved)line+=btn('lab:evo:'+key(t.x,t.y),'up',word('專案加工','特殊進化')+(Forge.evoCost(t)?'　'+Forge.evoCost(t):'　Ⅳ 解鎖'),'wideBtn evoBtn');
+  if(Forge.evoCost(t))line+=btn('lab:evo:'+key(t.x,t.y),'up',(t.evolved?word('二次加工','二次進化'):word('專案加工','特殊進化'))+'　'+Forge.evoCost(t),'wideBtn evoBtn');
   line+=btn('target','filter',word('處理順序','優先鎖定')+'　'+(isPlay()?['最前方','最高血量','最後方']:['最前端','最大量','最後端'])[t.target],'targetbtn');
   if(canEdit())line+='<div class="gbtns">'+btn('options','branch','合成 ('+offers.length+')','',disabled(!offers.length))+btn('remove','wipe','拆除','remove')+'</div>'
  }
@@ -135,11 +142,11 @@ function detailSide(t){
 function renderSide(){
  const h=selection?detailSide(selection):g.phase==='build'||g.phase==='pick'?sampleList():inventory();
  set('tools',h+watchSummary()+goalSummary());
- const live=g.phase==='running',ended=g.phase==='win'||g.phase==='lost',n=waveView(),air=TD.air(n);
+ const live=g.phase==='running',ended=g.phase==='win'||g.phase==='lost',n=waveView(),air=TD.air(n,g);
  const info=TD.intel(g,n),preview=info.groups,chief=preview.find(a=>a.type===4);
  const units=preview.map(a=>'<span class="kind k'+a.type+'"><i></i>'+unitName(a.type)+' <b>× '+a.count+'</b></span>').join('');
  const route=(air?word('空運','飛行')+'　'+(TD.maps[g.map].path.length-1)+' 格':word('陸運','地面')+'　'+(g.path.length-1)+' 格');
- const line=air?'空運依原動線通過，不受石牆影響。':(chief?word('本批專車',info.boss||'首領')+'　·　通過出口扣 '+chief.leak+' 點。':canEdit()?'依序經過編號節點，動線會隨格位變動。':'');
+ const line=(air?'空運依原動線通過，不受石牆影響。':'')+(chief?word('本批專車',info.boss||'首領')+'　·　通過出口扣 '+chief.leak+' 點。':!air&&canEdit()?'依序經過編號節點，動線會隨格位變動。':'');
  set('forecast','<div class="sectionhead"><b>'+(live?word('處理進度','防守進度'):ended?'結算':word('批次預覽','波次預覽'))+'　'+two(n)+'</b>'+(live?'<span id="progressCount"></span>':chip(route,air?'air':''))+'</div>'+(live?'<div class="progress"><i id="progressFill"></i></div>':'')+(live&&chief?'<div id="chief"></div>':'')+'<div class="kinds">'+units+'</div>'+(line?'<div class="notice">'+line+'</div>':'')+btn('lab:intel','chart',word('批次預報','波次情報')+'　'+word('總量','總血盾')+' '+amount(info.hp),'intelLink')+(g.wave&&g.phase==='build'?'<div class="settled">上批收入　+'+(g.bonus+g.income)+'</div>':''));
  updateSide()
 }
@@ -149,7 +156,10 @@ function updateSide(){
   const e=g.enemies.find(a=>a.type===4);
   put('chief',e?word('專車餘量','首領生命')+'　'+amount(Math.ceil(e.hp))+' / '+amount(e.maxHp)+(e.shield>0?'　+'+amount(Math.ceil(e.shield)):''):'')
  }
- if(selection)put('tkills',selection.kills||0);
+ if(selection){
+  put('tkills',selection.kills||0);
+  if(g.phase==='running'&&Number.isFinite(selection.mana))put('tmana',Math.floor(selection.mana))
+ }
  else if(g.phase==='running'){
   g.towers.forEach((t,i)=>put('k'+i,t.kills));
   for(const r of g.rocks)if(r.slab!=null)put('sk'+key(r.x,r.y),r.kills||0)
@@ -186,7 +196,7 @@ function qualityBox(){
 }
 function helpBox(){
  if(cover)return popup('工作表說明','<p>選取儲存格可查看數值或公式，點欄位標題排序。工具列可篩選待出貨資料、匯出 CSV。表中資料為本機範例。</p><p>點右上方「返回排程」回到作業區，或按 Esc 回到庫存總覽。</p>');
- popup('操作說明','<div class="helptext"><h3>每波放五顆，留一件成品</h3><p>點選五個位置，每格會抽到一顆寶石。點滿後可保留其中一顆，或用這次機會合成一座寶石塔或石板。未保留的格子會變成石牆。開始前可按 Ctrl + Z 復原，移動位置不會重抽。</p><h3>地面動線與空運</h3><p>地面敵人會經過所有編號節點後抵達出口。淺綠色動線也可以放置，敵人會改道，不能完全封路。點石牆可免費拆除。空運波次沿藍色虛線通行，不受石牆影響。</p><h3>大圖操作</h3><p>按 F9 展開工作表，在「檢視」可開關區域總覽。點小地圖可放大定位，點區段可追蹤動線。放大後可直接拖曳地圖，按住 Ctrl 滾動滑鼠可縮放。按「全圖」還原。按 Ctrl + K 輸入 A3 到 AK33 的位址即可跳格。</p><h3>合成與品管</h3><p>同種同級兩顆升一階、四顆升兩階，最高 Ⅵ。按 C 查 13 組配方，字母代表品種，數字代表等級。例如銀要 S1、D1、T1 各一顆。所有配方產出未升級的 Ⅲ 階塔。可手動降級一般寶石。選擇任一材料格作為成品位置，消耗其他材料。只使用既有寶石時不占本波名額。可在每波第一次放置前提升品管，抽滿五顆後可花費預算整批重抽。若首波五顆全為紫晶，可免費重抽。</p><p>按「開始批次」進入戰鬥，敵人通過出口會扣生命。每 5 波有首領，通關 20 波後可保留配置挑戰精英 21–40 波，再進入無盡模式。按 V 可查看每波的實際數值和收入。</p><h3>升級與石板</h3><p>按 U 研究全局強化、升級複合寶石或試算支出。金幣不能直接提高普通寶石等級。按 B 查石板配方，只計本波的五顆，品種要對、等級不限。集齊兩、三、四個指定材料可製作 Ⅰ、Ⅱ、Ⅲ 階石板。每座石板會獨立攻擊範圍內的地面與飛行敵人，並保留阻擋效果。按 J 可用兩座指定石板合成一座，階級取平均後無條件進位，另一格變石牆。拆除不返還材料。</p><h3>目標類型</h3><p>紫晶和紅水晶只打空中。鑽石和粉紅鑽石只打地面。帕拉依巴碧璽可攻擊兩者，扣防僅對地面生效。蛋白石和黑色貓眼石分別提供攻速和傷害光環。選取寶石後，實線圈代表光環，虛線圈代表射程。</p><h3>進化與地圖檢查</h3><p>複合寶石到達 Ⅳ 階後，按 U 或選取該寶石，可以花費金幣解鎖進化技能。進化保留等級與擊退數，之後可繼續升階。按 K 查技能和進化效果。按 M 可對照地面及飛行路徑、各段距離和重走步數。</p><h3>切換地圖與工作表</h3><p>左上方選單可切換三張地圖，各自保留進度。右上方「出貨明細」可查閱範例報表。點下方分頁切換工作表，或按 Esc 回到庫存總覽。離開戰鬥會自動暫停，回來後按空白鍵繼續。</p><div class="hotkeys"><span>1 – 5　檢視本批樣品</span><span>右鍵　取消選取</span><span>C　寶石合成</span><span>B　石板配方</span><span>U　升級規劃</span><span>V　波次情報</span><span>K　技能圖鑑</span><span>J　石板二次合成</span><span>M　地圖檢查</span><span>Ctrl + Z　復原</span><span>F7　數量模式</span><span>F8　圖示模式</span><span>Esc　回到庫存總覽</span><span>空白鍵　開始或暫停</span></div></div><div class="endactions">'+btn('close','tick','知道了','primary')+'</div>','wide')
+ popup('操作說明','<div class="helptext"><h3>每波放五顆，留一件成品</h3><p>點選五個位置，每格會抽到一顆寶石。點滿後可保留其中一顆，或用這次機會合成一座寶石塔或石板。未保留的格子會變成石牆。開始前可按 Ctrl + Z 復原，移動位置不會重抽。</p><h3>地面動線與空運</h3><p>地面敵人會經過所有編號節點後抵達出口。淺綠色動線也可以放置，敵人會改道，不能完全封路。點石牆可免費拆除。空運波次沿藍色虛線通行，不受石牆影響。</p><h3>大圖操作</h3><p>按 F9 展開工作表，在「檢視」可開關區域總覽。點小地圖可放大定位，點區段可追蹤動線。放大後可直接拖曳地圖，按住 Ctrl 滾動滑鼠可縮放。按「全圖」還原。按 Ctrl + K 輸入 A3 到 AK33 的位址即可跳格。</p><h3>合成與品管</h3><p>同種同級兩顆升一階、四顆升兩階，最高 Ⅵ。按 C 查 13 組配方，字母代表品種，數字代表等級。例如銀要 S1、D1、T1 各一顆。所有配方產出未升級的 Ⅲ 階塔。可手動降級一般寶石。選擇任一材料格作為成品位置，消耗其他材料。只使用既有寶石時不占本波名額。可在每波第一次放置前提升品管，抽滿五顆後可花費預算整批重抽。若首波五顆全為紫晶，可免費重抽。</p><p>按「開始批次」進入戰鬥，敵人通過出口會扣生命。每 4 波是飛行波，每 5 波有首領。兩者重疊時，首領也會飛行。困難模式從第 17 波起強化地面敵人。通關 20 波後可保留配置挑戰精英 21–40 波，再進入無盡模式。按 V 可查看每波的實際數值和收入。</p><h3>升級與石板</h3><p>按 U 研究全局強化、升級複合寶石或試算支出。金幣不能直接提高普通寶石等級。按 B 查石板配方，只計本波的五顆，品種要對、等級不限。集齊兩、三、四個指定材料可製作 Ⅰ、Ⅱ、Ⅲ 階石板。每座石板會獨立攻擊範圍內的地面與飛行敵人，並保留阻擋效果。按 J 可用兩座指定石板合成一座，階級取平均後無條件進位，另一格變石牆。拆除不返還材料。</p><h3>目標類型</h3><p>紫晶和紅水晶只打空中。鑽石和粉紅鑽石只打地面。帕拉依巴碧璽可攻擊兩者，扣防僅對地面生效。蛋白石和黑色貓眼石分別提供攻速和傷害光環。選取寶石後，實線圈代表光環或持續傷害範圍，虛線圈代表射程。</p><h3>進化與地圖檢查</h3><p>合成複合寶石後，按 U 或選取該寶石即可花費金幣進化。進化保留等級與擊退數，之後可繼續升階。銀、孔雀石、星彩紅寶石、玉和紅水晶能進化兩次。按 K 查各階段的費用與技能。按 M 可對照地面及飛行路徑、各段距離和重走步數。</p><h3>切換地圖與工作表</h3><p>左上方選單可切換三張地圖，各自保留進度。右上方「出貨明細」可查閱範例報表。點下方分頁切換工作表，或按 Esc 回到庫存總覽。離開戰鬥會自動暫停，回來後按空白鍵繼續。</p><div class="hotkeys"><span>1 – 5　檢視本批樣品</span><span>右鍵　取消選取</span><span>C　寶石合成</span><span>B　石板配方</span><span>U　升級規劃</span><span>V　波次情報</span><span>K　技能圖鑑</span><span>J　石板二次合成</span><span>M　地圖檢查</span><span>Ctrl + Z　復原</span><span>F7　數量模式</span><span>F8　圖示模式</span><span>Esc　回到庫存總覽</span><span>空白鍵　開始或暫停</span></div></div><div class="endactions">'+btn('close','tick','知道了','primary')+'</div>','wide')
 }
 
 function logRows(){

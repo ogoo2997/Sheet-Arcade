@@ -204,38 +204,60 @@ test('Tier VI keeps legacy refinements through a paid upgrade or matched pair',(
   }
 });
 
-test('Every hybrid can evolve once from grade IV with enough gold, without using the current pick',()=>{
+test('All 18 evolution purchases use the correct fee independently of grade and draft',()=>{
+  const fees={
+    8:[25,290],10:[25,280],13:[30,290],9:[45,250],16:[225],11:[100,150],14:[180],
+    15:[225],19:[190],17:[205],18:[175],12:[275],20:[275]
+  };
+  assert.deepEqual(Forge.evoPrices,fees);
   for(let type=0;type<21;type++)for(let level=1;level<=6;level++){
     const g=make(),t=stone(9,type,level);
     g.towers.push(t);
-    const eligible=type>=8&&level>=4;
-    assert.equal(Forge.evoCost(t),eligible?150:0);
-    g.cash=149;
-    reject(g,()=>Forge.evolve(g,t));
-    g.cash=400;
-    if(!eligible){reject(g,()=>Forge.evolve(g,t));continue}
-    reject(g,()=>Forge.evolve(g,{...t}));
-    for(const phase of ['running','lost','win']){
-      g.phase=phase;
-      reject(g,()=>Forge.evolve(g,t));
-    }
-    g.phase='build';
     for(let x=1;x<=5;x++)assert(Gems.place(g,x,0));
     const hand=structuredClone(g.draft);
-    assert(Forge.evolve(g,t));
-    assert.equal(t.evolved,true);
-    assert.equal(t.level,level);
-    assert.equal(g.cash,250);
-    assert.equal(g.phase,'pick');
-    assert.deepEqual(g.draft,hand);
+    for(const [i,fee] of (fees[type]||[]).entries()){
+      assert.equal(Forge.evoCost(t),fee);
+      g.cash=fee-1;
+      reject(g,()=>Forge.evolve(g,t));
+      g.cash=fee;
+      reject(g,()=>Forge.evolve(g,{...t}));
+      for(const phase of ['running','lost','win']){
+        g.phase=phase;
+        reject(g,()=>Forge.evolve(g,t));
+      }
+      g.phase='pick';
+      assert(Forge.evolve(g,t));
+      assert.equal(t.evolved,i===0?true:2);
+      assert.equal(t.level,level);
+      assert.equal(g.cash,0);
+      assert.equal(g.phase,'pick');
+      assert.deepEqual(g.draft,hand);
+      assert.deepEqual(reload(g),g);
+    }
+    g.cash=5000;
     assert.equal(Forge.evoCost(t),0);
     reject(g,()=>Forge.evolve(g,t));
     assert.deepEqual(reload(g),g);
-    if(level<6){
-      g.cash=1000;assert(Forge.improve(g,t));assert(t.evolved);
+    if(type>=8&&level<6){
+      assert(Forge.improve(g,t));
+      assert.equal(t.evolved,fees[type].length===2?2:true);
       assert.equal(t.level,level+1);
     }
   }
+});
+test('A freshly crafted special can evolve immediately, and old paid forms keep access to their next step',()=>{
+  const g=make();
+  g.draws=[1,5,3,6,6].map(type=>({type,level:1}));
+  for(let x=1;x<=5;x++)assert(Gems.place(g,x,0));
+  const anchor=g.draft[0],offer=Gems.options(g,anchor).find(o=>o.type===8);
+  assert(Gems.combine(g,anchor,offer));
+  assert.equal(g.phase,'ready');assert.equal(g.towers[0].level,3);
+  g.cash=25;assert(Forge.evolve(g,g.towers[0]));
+  const restored=reload(g);
+  assert.equal(Forge.evoCost(restored.towers[0]),290);
+  restored.cash=290;assert(Forge.evolve(restored,restored.towers[0]));
+  assert.equal(restored.towers[0].evolved,2);assert.equal(restored.cash,0);
+  assert.deepEqual(reload(restored),restored);
 });
 test('Evolution and mastery survive valid merges independently and cannot be injected by a forged offer',()=>{
   for(const n of [2,4])for(const upgraded of [true,false]){
@@ -250,12 +272,23 @@ test('Evolution and mastery survive valid merges independently and cannot be inj
     assert.deepEqual(reload(g),g);
   }
   const g=make();
-  g.towers=[stone(1,0,6),stone(2,8,3),stone(3,9,5)];
-  g.towers.forEach(t=>t.evolved=true);
+  g.towers=[stone(1,0,6),stone(2,8,3),stone(3,9,5),stone(4,19,6),stone(5,13,5),stone(6,8,5)];
+  g.towers.forEach((t,i)=>t.evolved=[true,true,true,2,'2',3][i]);
   g.draft=[{...stone(4,0),evolved:true}];
   const restored=reload(g);
-  assert.deepEqual(restored.towers.map(t=>!!t.evolved),[false,false,true]);
+  assert.deepEqual(restored.towers.map(t=>t.evolved),[undefined,true,true,undefined,undefined,undefined]);
   assert.equal(restored.draft[0].evolved,undefined);
+});
+test('Matching specials retain the highest unlocked stage regardless of the anchor or submitted output',()=>{
+  for(const n of [2,4])for(const last of [0,n-1]){
+    const g=make();
+    g.towers=Array.from({length:n},(_,i)=>({...stone(i+1,10,3),evolved:i===last?2:true}));
+    const t=g.towers[0],offer=Gems.options(g,t).find(o=>o.parts.length===n);
+    assert.equal(offer.evolved,2);
+    assert(Gems.combine(g,t,{...offer,evolved:true}));
+    assert.equal(g.towers[0].evolved,2);assert.equal(Forge.evoCost(g.towers[0]),0);
+    assert.deepEqual(reload(g),g);
+  }
 });
 
 test('All slate fusions retain both blockers, chosen location, kills, rank and unspent hand',()=>{

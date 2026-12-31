@@ -5,14 +5,15 @@ const path=require('node:path');
 const TD=new Function(['path.js','gems.js','engine.js'].map(f=>fs.readFileSync(path.join(__dirname,'..','src','td',f),'utf8')).join('\n')+'\nreturn TD;')();
 const stone=(type,x=6,y=13,level=1)=>({x,y,type,level,target:0,kills:0,cooldown:0});
 const clone=o=>JSON.parse(JSON.stringify(o));
-test('All six grades keep slowdown and armor reduction in bounds',()=>{
+test('All six grades keep slowdown and armor-point cuts in bounds',()=>{
  for(let type=0;type<TD.types.length;type++)for(let level=1;level<=6;level++){
   const stats=TD.stats(type,level);
-  assert(stats.shred>=0&&stats.shred<=1);
+  assert(Number.isInteger(stats.armorCut)&&stats.armorCut>=0&&stats.armorCut<=8);
   assert(stats.slow>=0&&stats.slow<1);
  }
- assert.equal(TD.stats(14,6).shred,0);
- assert.equal(TD.stats(20,6).shred,.98);
+ assert.equal(TD.stats(14,6).armorCut,0);
+ assert.equal(TD.stats(20,6).armorCut,4);
+ assert.equal(TD.stats(20,6,true).armorCut,6);
 });
 function advance(g,emit){
   let frames=0;
@@ -99,7 +100,7 @@ test('Poison, frost, armor reduction, multishot, haste and kill ownership surviv
   shots=0;TD.step(g,1/60,observe);
   poisoned ||= g.enemies.some(e=>e.venom>0);
   slowed ||= g.enemies.some(e=>e.slow>0);
-  shredded ||= g.enemies.some(e=>e.shred>0);
+   shredded ||= g.enemies.some(e=>e.armorCut===5);
  }
  assert(poisoned&&slowed&&shredded&&multi);
  const state=clone(g),a=[],b=[];advance(g,e=>a.push(e));advance(state,e=>b.push(e));

@@ -129,7 +129,7 @@ function chooseAnchor(id){
  const pool=plate?g.draft:g.towers.concat(g.draft);
  const valid=pool.filter(t=>offerList(t,id).length);
  if(!valid.length)return;
- const buttons=valid.map(t=>btn('cut:at:'+id+':'+key(t.x,t.y),'',jewel(t.type,23)+'<span><b>'+pos(t)+'　'+tag(t)+'</b><small>'+(isDraft(t)?'本批':'已保留')+'</small></span>'+icon('right',15))).join('');
+ const buttons=valid.map(t=>btn('cut:at:'+id+':'+key(t.x,t.y),'',jewel(t.type,23,t.evolved)+'<span><b>'+pos(t)+'　'+tag(t)+'</b><small>'+(isDraft(t)?'本批':'已保留')+'</small></span>'+icon('right',15))).join('');
  popup(spec?spec.title:'同級合成','<p>請自行選擇成品保留在哪一個材料格。下一步可核對消耗清單。</p><div class="cutChoices">'+buttons+'</div><div class="endactions">'+btn(plate?'lab:slab':'lab:gems','left','返回配方')+'</div>','wide labSelect')
 }
 function optionsBox(filter='all',page=0){
@@ -142,8 +142,8 @@ function optionsBox(filter='all',page=0){
   const s=Forge.slabs[o.slab],pulse=s&&Forge.pulse(o,waveView());
   const info=isSlate?slabEffect(s,o.rank)+'　·　'+pulse.damage+' / '+pulse.delay+' 秒':traitOf(o);
   const use=o.parts.some(isDraft);
-  const parts=o.parts.map(a=>'<span>'+jewel(a.type,16)+pos(a)+' '+(isPlay()&&a.type<8?gemCode(a)+' '+towerName(a.type):tag(a))+(a===t?' · 留':isDraft(a)?' · 本批':' · 成品')+'</span>').join('');
-  return '<button class="offer" data-action="'+action+'"><span class="offername">'+(s?stamp(s):jewel(o.type,26))+'<span><b>'+label+'</b><small>'+info+'</small></span>'+chip(kind)+'</span><span class="parts">'+parts+'</span><span class="cutCommit">'+(use?'本批其他格位變為石牆':'僅消耗上列成品，保留本批名額')+'　·　確認製作 '+icon('right',13)+'</span></button>'
+  const parts=o.parts.map(a=>'<span>'+jewel(a.type,16,a.evolved)+pos(a)+' '+(isPlay()&&a.type<8?gemCode(a)+' '+towerName(a.type):tag(a))+(a===t?' · 留':isDraft(a)?' · 本批':' · 成品')+'</span>').join('');
+  return '<button class="offer" data-action="'+action+'"><span class="offername">'+(s?stamp(s):jewel(o.type,26,o.evolved))+'<span><b>'+label+'</b><small>'+info+'</small></span>'+chip(kind)+'</span><span class="parts">'+parts+'</span><span class="cutCommit">'+(use?'本批其他格位變為石牆':'僅消耗上列成品，保留本批名額')+'　·　確認製作 '+icon('right',13)+'</span></button>'
  }).join('');
  const pager=list.length>8?btn('cut:page:'+filter+':'+(page-1),'left','上一頁','',disabled(page===0))+btn('cut:page:'+filter+':'+(page+1),'right','下一頁','',disabled(offset+8>=list.length)):'';
  popup('合成確認　·　'+pos(t),'<p>成品留在 <b>'+pos(t)+'</b>。點選下列方案會立即消耗材料。'+(isSlate?'這次製作會用掉整批五顆，不能另外保留一顆。':'其餘被消耗的成品將變為石牆。')+'</p>'+html+'<div class="endactions">'+pager+btn('close','','取消')+'</div>','wide labSelect')

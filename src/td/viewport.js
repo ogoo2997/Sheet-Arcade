@@ -11,7 +11,7 @@ function updateNavigator(){
  if(markedLeg>=legs.length||!opts.flow)markedLeg=-1;
  if(markedLeg>=0)for(const [x,y] of legs[markedLeg])legCells.add(key(x,y));
  set('legs',legs.map((seg,i)=>'<button title="檢視區段" data-action="leg:'+i+'" aria-pressed="'+(i===markedLeg)+'"><span>'+names[i]+'</span><i>→</i><span>'+names[i+1]+'</span><b>'+(seg.length-1)+'</b></button>').join(''));
- put('routeTitle',TD.air(waveView())?'空運區段':'地面區段');
+ put('routeTitle',TD.air(waveView(),g)?'空運區段':'地面區段');
  put('mapDistance',path.length-1);
  lastMiniTime=-200
 }
@@ -29,7 +29,7 @@ function drawMini(){
   c.stroke()
  }
  if(opts.flow){
-  drawPath(currentPath(),TD.air(waveView())?'#6297bd':'#84bfa3',7);
+  drawPath(currentPath(),TD.air(waveView(),g)?'#6297bd':'#84bfa3',7);
   if(markedLeg>=0&&legs[markedLeg])drawPath(legs[markedLeg],'#0a6545',9)
  }
  for(const p of g.rocks)dot(p.x,p.y,8,deep()||p.slab==null?'#a6b1ac':Forge.slabs[p.slab].color);

@@ -150,20 +150,34 @@ test('Partial hands, mixed colours, other phases and later waves keep the normal
     same(state,()=>Gems.reroll(state));
   }
 });
-test('Positive prices through level five, quality applies only to future rolls',()=>{
+test('Eight quality upgrades cost 1000 in total, preserving pending draws and improving future grades',()=>{
   const g=make(0,0);
-  assert.equal(g.quality,0);
+  assert.equal(g.quality,0);assert.equal(Gems.maxQuality,8);
+  assert.deepEqual(Gems.odds(g),[100,0,0,0,0]);
   same(g,()=>Gems.quality(g));
-  g.cash=1175;
+  g.cash=1000;
   assert(Gems.place(g,4,1));const first=structuredClone(g.draft[0]);
   same(g,()=>Gems.quality(g));
   assert(Gems.undo(g));
-  for(let i=0;i<=5;i++){
+  for(let i=0;i<=8;i++){
     assert.equal(g.quality,i);
-    assert.equal(Gems.odds(g).reduce((a,b)=>a+b),100);
-    if(i<5){assert(Gems.qualityCost(g)>0);assert(Gems.quality(g))}
+    const odds=Gems.odds(g);
+    assert.equal(odds.length,5);
+    assert(odds.every(p=>Number.isInteger(p)&&p>=0));
+    assert.equal(odds.reduce((a,b)=>a+b),100);
+    if(i===8)break;
+    const fee=20+i*30,balance=g.cash;
+    assert.equal(Gems.qualityCost(g),fee);
+    g.cash=fee-1;same(g,()=>Gems.quality(g));
+    g.cash=balance;assert(Gems.quality(g));
+    assert.equal(g.cash,balance-fee);
+    for(let j=1;j<5;j++){
+      const chance=row=>row.slice(j).reduce((a,b)=>a+b,0);
+      assert(chance(Gems.odds(g))>=chance(odds));
+    }
   }
   assert.equal(g.cash,0);
+  assert.deepEqual(Gems.odds(g),[0,30,30,30,10]);
   g.cash=9999;
   assert.equal(Gems.qualityCost(g),0);same(g,()=>Gems.quality(g));
   assert(Gems.place(g,4,1));assert.deepEqual(g.draft[0],first);
@@ -171,6 +185,21 @@ test('Positive prices through level five, quality applies only to future rolls',
   for(let i=0;i<100;i++){
     assert(Gems.reroll(g));assert(g.draft.every(x=>x.level>=2&&x.level<=5&&x.type<8&&x.type>=0));
   }
+});
+test('Unversioned quality migrates once, keeping existing draws, cash, seed and tracked purchases',()=>{
+  [0,2,4,6,7,8].forEach((quality,old)=>{
+    const g=make();placeAll(g);
+    g.cash=47;g.quality=old;delete g.qualityVersion;
+    g.goals=['r.0.1','q.'+old];
+    const {seed,draws,draft}=structuredClone(g);
+    Forge.init(g);
+    assert.equal(g.quality,quality);
+    assert.equal(g.qualityVersion,1);
+    assert.deepEqual(g.goals,['r.0.1','q.'+quality]);
+    assert.deepEqual([g.cash,g.seed,g.draws,g.draft],[47,seed,draws,draft]);
+    const reloaded=JSON.parse(JSON.stringify(g));Forge.init(reloaded);
+    assert.deepEqual(reloaded,g);
+  });
 });
 test('Pairs use matching tiers, respect cap, and reject stale or altered options',()=>{
   const g=make();placeAll(g);

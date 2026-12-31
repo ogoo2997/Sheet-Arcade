@@ -12,11 +12,11 @@ const boot=Function('document','localStorage',source+`
   refresh(false);
   return {TD,Forge,project,cleanGoals,goalSummary,goalsPage,towerKey,refresh,save,undo,switchMap,
     filterBy:type=>labAction(['recipe',type]),skillPage,gemsPage,slabPage,fusionPage,routePage,trimChoices,trim:(id,key,grade)=>cutAction('trim',id,key,grade),
-    craftSpec,materialState,watchSummary,offerList,matchGroups,towerPage,
+    craftSpec,materialState,watchSummary,offerList,matchGroups,towerPage,detailSide,researchPage,intelPage,
     gemTitle,slabTitle,mode:value=>{style=value},
     watch:id=>cutAction('watch',id),lower:t=>{selection=t;cutAction('lower')},
     cast:(t,i)=>{selection=t;cutAction('cast',i)},commit:(t,o)=>{selection=t;commitGem(o)},
-    get g(){return g},pin:id=>labAction(['pin',id]),buy:id=>labAction(['buy',id]),
+    get g(){return g},pin:id=>labAction(['pin',id]),buy:id=>labAction(['buy',id]),fx,
     budget:t=>{selection=t;return budgetPage()},goalBalance};
 `);
 function game(store=new Map()){
@@ -70,8 +70,8 @@ test('Only canonical, current and purchasable project steps resolve to prices an
     's.8.0.0','t.1.8.4','t.1.9.3',app.towerKey(base),'q.0'+'x'.repeat(40)]){
     assert.equal(project(id),undefined);
   }
-  t.level=6;g.research[0]=3;g.quality=5;
-  for(const id of [app.towerKey(t),'r.0.3','q.5'])assert.equal(project(id),undefined);
+  t.level=6;g.research[0]=3;g.quality=TD.maxQuality;
+  for(const id of [app.towerKey(t),'r.0.3','q.'+TD.maxQuality])assert.equal(project(id),undefined);
 });
 
 test('Pinning is reversible and free, with at most three plans and one project per cell',()=>{
@@ -127,11 +127,11 @@ test('The forecast spends projected income in order without purchasing or consum
   const {tower}=board(app);
   pin('q.0');pin('r.0.0');pin(tower);
   const before=structuredClone(g);
-  // Clean clears earn 107, 226 and 357 by waves 2, 4 and 6 respectively.
+  // Clean clears earn 52, 165 and 290 by waves 1, 3 and 5 respectively.
   const text=app.goalsPage().replace(/<[^>]*>/g,'');
-  assert.deepEqual(text.match(/預計 \d+ 批結束後/g),['預計 02 批結束後','預計 04 批結束後','預計 06 批結束後']);
+  assert.deepEqual(text.match(/預計 \d+ 批結束後/g),['預計 01 批結束後','預計 03 批結束後','預計 05 批結束後']);
   assert.deepEqual(text.match(/依序執行後餘 \d+ 預算/g),
-    ['依序執行後餘 22 預算','依序執行後餘 26 預算','依序執行後餘 2 預算']);
+    ['依序執行後餘 32 預算','依序執行後餘 30 預算','依序執行後餘 0 預算']);
   assert.deepEqual(g,before);
 });
 
@@ -329,7 +329,7 @@ test('The previous double catalogue migrates watches by output, once, on all map
 
 test('Evolution replaces a tier goal at the same cell and survives reload, undo and re-purchase',()=>{
   const store=new Map(),app=game(store),{g,Forge}=app;
-  g.towers.push(gem(1,8,4));g.cash=Forge.evolutionPrice-1;
+  g.towers.push(gem(1,8,4));g.cash=Forge.evoCost(g.towers[0])-1;
   const id='e.1.8';
   app.pin('t.1.8.4');app.pin(id);assert.deepEqual(g.goals,[id]);
   assert.equal(app.project(id).need,1);app.buy(id);assert(!g.towers[0].evolved);
@@ -338,8 +338,75 @@ test('Evolution replaces a tier goal at the same cell and survives reload, undo 
   assert(g.towers[0].evolved);assert.deepEqual(g.goals,[]);assert(!app.project(id));
   const again=game(store);assert(again.g.towers[0].evolved);
   again.undo();assert(!again.g.towers[0].evolved);
-  assert.deepEqual(again.g.goals,[id]);assert.equal(again.g.cash,150);
+  assert.deepEqual(again.g.goals,[id]);assert.equal(again.g.cash,25);
   again.buy(id);again.buy(id);assert.equal(again.g.cash,0);assert(again.g.towers[0].evolved);
+});
+
+test('A grade III can buy both evolutions in order, with separate forecasts and no stale second charge',()=>{
+  const store=new Map(),app=game(store),{g}=app;
+  const t=gem(1,8,3);
+  g.towers.push(t);g.cash=315;app.mode(2);
+  const first='e.1.8',second='e.1.8.1';
+  assert.equal(app.project(second),undefined);
+  const plan=app.budget(t);
+  assert.match(plan,/尚需 315 金幣/);
+  assert.match(plan,/銀霜騎士<\/td><td>290<\/td><td>315/);
+  assert.match(app.detailSide(t),/特殊進化　25/);
+  const old=app.project(first);
+  app.buy(first);app.buy(first);assert(!old.run());
+  assert.equal(g.cash,290);assert.equal(t.evolved,true);
+  assert.match(app.detailSide(t),/二次進化　290/);
+  assert.match(app.towerPage(),/lab:buy:e.1.8.1"/);
+  assert.match(app.budget(t),/尚需 290 金幣/);
+  app.pin(second);
+  const b=game(store);b.mode(2);
+  assert.deepEqual(b.g.goals,[second]);assert.equal(b.project(second).price,290);
+  b.buy(second);assert.equal(b.g.cash,0);assert.deepEqual(b.g.goals,[]);
+  assert.equal(b.g.towers[0].level,3);assert.equal(b.g.towers[0].evolved,2);
+  assert.equal(b.gemTitle(b.g.towers[0]),'銀霜騎士 Ⅲ');
+  assert(!b.detailSide(b.g.towers[0]).includes('lab:evo:1"'));
+  const c=game(store);
+  assert.equal(c.g.towers[0].evolved,2);
+  c.undo();assert.equal(c.g.towers[0].evolved,true);
+  assert.deepEqual(c.g.goals,[second]);assert.equal(c.g.cash,290);
+});
+
+test('The nine quality levels are forecast and saved, including transferred goals from the old scale',()=>{
+  const store=new Map(),app=game(store);
+  const plan=app.budget(null);
+  assert.match(plan,/升滿尚需 1000 預算/);
+  assert.match(plan,/<td>8<\/td><td>0%<\/td><td>30%<\/td><td>30%<\/td><td>30%<\/td><td>10%<\/td><td>230<\/td>/);
+  app.g.quality=7;app.g.cash=230;
+  assert.match(app.researchPage(),/等級 7 \/ 8/);
+  app.buy('q.7');
+  const b=game(store);
+  assert.equal(b.g.quality,8);assert.equal(b.g.cash,0);
+  assert.match(b.researchPage(),/等級 8 \/ 8/);
+  const [key,value]=[...store][0],old=JSON.parse(value);
+  old.sheets[0].quality=3;delete old.sheets[0].qualityVersion;
+  old.sheets[0].goals=['q.3'];
+  store.set(key,JSON.stringify(old));
+  const c=game(store);
+  assert.equal(c.g.quality,6);assert.deepEqual(c.g.goals,['q.6']);
+  c.save();assert.equal(game(store).g.quality,6);
+});
+
+test('Tower sheets and wave intel show live mana, flat armor, passive damage, multi-targets and bonus income',()=>{
+  const app=game(),{g,TD}=app;app.mode(2);
+  const t=gem(1,20,3);g.towers.push(t);g.phase='running';t.mana=6.7;
+  assert.match(app.detailSide(t),/對地光環扣甲 4 點/);
+  assert.match(app.detailSide(t),/id="tmana">6<\/b> \/ 15/);
+  for(const [type,evolved,match] of [[10,2,/射程內全體/],[19,true,/額外傷害 70/],[18,false,/10% 機率 5 倍暴擊/],[17,true,/單體扣甲 8 點/]]){
+    Object.assign(t,{type,evolved});assert.match(app.detailSide(t),match);
+  }
+  app.fx({kind:'bonus',value:3});app.fx({kind:'kill',value:2});
+  assert.equal(g.income,5);
+  g.phase='build';
+  const info=TD.intel(g,20);
+  assert(info.air&&info.boss);
+  assert.match(app.intelPage(20),/護甲 \/ 減傷/);assert.match(app.intelPage(20),/飛王/);
+  app.mode(1);
+  assert(!app.detailSide(t).includes('扣甲'));assert(!app.intelPage(20).includes('護甲'));
 });
 
 test('Skill, recipe, slab and route panels share game definitions and do not change the workbook',()=>{
@@ -349,7 +416,9 @@ test('Skill, recipe, slab and route panels share game definitions and do not cha
   for(const t of TD.types){
     assert(details.includes(t.skill));
     if(t.evolution)assert(details.includes(t.evolution.name)&&details.includes(t.evolution.desc));
+    if(t.second)assert(details.includes(t.second.name)&&details.includes(t.second.desc));
   }
+  assert.equal((details.match(/class="skillNext"/g)||[]).length,18);
   for(const {slab} of Forge.fusions)assert(pairs.includes(Forge.slabs[slab].name));
   assert.equal((app.gemsPage().match(/class="cutRow /g)||[]).length,13);
   for(const [i,formula] of ['S1 + D1 + T1','O1 + E1 + Q1','R2 + R1 + A1','E3 + O3 + S2','E5 + S4 + T2','E4 + R3 + A2','S5 + T4 + R4','R5 + Q4 + A3','T5 + O2 + S3','A5 + A4 + D2','D5 + T3 + D3','O5 + D4 + Q3','Q5 + O4 + E2 + Q2'].entries()){

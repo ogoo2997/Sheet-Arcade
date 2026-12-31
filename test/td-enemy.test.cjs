@@ -100,7 +100,7 @@ test('Poison suppresses regeneration only for its remaining duration',()=>{
   e.hp=e.maxHp-1;TD.step(g,.2);assert.equal(e.hp,e.maxHp);
 });
 
-test('Runner resists both field and gem, strongest slow applies, armor shred never stacks',()=>{
+test('Runner resists both slows. Armor aura cuts points after slate mitigation',()=>{
   const frost={x:0,y:13,slab:2,rank:3},breaker={x:1,y:15,slab:3,rank:3};
   const g=launch(22,[tower(1)],[frost]);
   TD.step(g,.1);
@@ -114,9 +114,12 @@ test('Runner resists both field and gem, strongest slow applies, armor shred nev
     h.combatSeed=1000; // First attack has no bonus, isolating the two armor reductions.
     TD.step(h,.1);
     const armored=h.enemies[0],s=TD.stats(20,level);
-    const shred=Math.max(s.shred,Forge.slabs[3].values[2]);
+    const shred=Forge.slabs[3].values[2];
     assert.equal(armored.type,2);
-    const factor=1-armored.armor*(1-shred);
+    assert.equal(armored.fieldCut,4);
+    assert.equal(armored.fieldShred,shred);
+    const fraction=armored.armor*(1-shred),points=fraction/(.06*(1-fraction))-s.armorCut;
+    const factor=points>=0?1/(1+.06*points):2-.94**(-points);
     const pulse=Forge.pulse(breaker,26);
     assert.equal(armored.maxHp-armored.hp,Math.round(s.damage*factor)+Math.round(pulse.damage*factor));
   }
@@ -230,33 +233,60 @@ test('Moon pulses spend their bonus only against shields, including a partially 
 });
 
 test('Thunder pulses hit ground and air with a bonus only on flight waves',()=>{
-  for(const n of [18,22]){
+  for(const n of [16,22]){
     const r={x:0,y:13,slab:5,rank:1};
     const g=launch(n,[],[r]);
     TD.step(g,1/60);
     const e=g.enemies[0],power=Forge.pulse(r,n).damage;
-    assert.equal(e.air,n===18);
+    assert.equal(e.air,n===16);
     const mult=e.air?1+Forge.slabs[5].values[0]:1;
     assert.equal(e.maxHp-e.hp,Math.round(power*(1-e.armor)*mult));
   }
 });
 
-test('Ground balance preserves ongoing waves from older saves, flight HP and difficulty order',()=>{
-  for(const d of [0,1,2]){
-    for(const wave of [4,15,18,21,24,40,41]){
-      const g=TD.create(1,d,219);g.phase='ready';g.wave=wave-1;
-      const expected=TD.intel(g,wave).hp;
-      assert(TD.start(g));assert.equal(TD.intel(clone(g),wave).hp,expected);
-      const prior=clone(g);delete prior.groundCurve;
-      const older=TD.intel(prior,wave).hp;
-      if(d===0||TD.air(wave)||d===1&&wave<=20)assert.equal(older,expected);
-      else assert(older>expected);
-      assert.equal(TD.intel(prior,wave+1).hp,TD.intel(g,wave+1).hp);
-    }
+test('New waves follow the four-wave flight clock and independent HP curves',()=>{
+  const normal=TD.create(1,1),hard=TD.create(1,2);
+  assert.equal(normal.lives,15);assert.equal(normal.maxLives,15);
+  const hp=(g,n)=>TD.intel(g,n).groups.find(c=>c.type===0).hp;
+  for(const [wave,value] of [[1,10],[2,30],[4,70],[5,90],[8,240],[10,470],[15,1000],
+                            [20,1350],[30,7150],[35,11500],[40,10500],[42,23000]]){
+    assert.equal(hp(normal,wave),value,'wave '+wave);
   }
-  const games=[0,1,2].map(d=>TD.create(1,d));
   for(let n=1;n<=80;n++){
-    const [a,b,c]=games.map(g=>TD.intel(g,n).hp);
-    assert(a<b&&b<c,'wave '+n);
+    const info=TD.intel(normal,n);
+    assert.equal(info.air,n%4===0);
+    if(n%20===0)assert(info.boss);
+  }
+  assert.equal(hp(hard,15),Math.ceil(hp(normal,15)*1.2));
+  assert.equal(hp(hard,17),Math.ceil(hp(normal,17)*1.4));
+  assert.equal(hp(hard,20),Math.ceil(hp(normal,20)*1.2));
+});
+
+test('Both prior balance revisions finish the saved roster with its original lane, speed and HP',()=>{
+  for(const [wave,air,hp,earlyHP,speed] of [
+    [12,false,9441,9441,3.83],[13,true,8343,8343,3.83],[18,true,21127,21127,3.88],
+    [20,false,77187,77187,3.9],[40,false,637835,702815,4.09],[41,false,399894,440649,4.1]
+  ]){
+    const game=launch(wave);
+    for(const version of [0,1]){
+      const old=clone(game);
+      if(version)old.groundCurve=1;else delete old.groundCurve;
+      const before=TD.intel(old,wave);
+      assert.equal(before.air,air);assert.equal(TD.air(wave,old),air);
+      assert.equal(before.hp,version?hp:earlyHP);
+      assert.equal(before.groups[0].speed,speed);
+      assert.deepEqual(TD.intel(old,wave+1),TD.intel(game,wave+1));
+      for(const phase of ['lost','win','build']){
+        const closed={...old,phase};
+        assert.equal(TD.air(wave,closed),TD.air(wave));
+        assert.deepEqual(TD.intel(closed,wave),TD.intel(game,wave));
+      }
+      TD.step(old,.1);
+      assert.equal(old.enemies[0].air,air);
+      const resumed=clone(old);
+      advance(resumed);assert.equal(resumed.lives,1000-before.leak);
+      resumed.phase='ready';assert(TD.start(resumed));
+      assert.deepEqual(TD.intel(resumed,wave+1),TD.intel(game,wave+1));
+    }
   }
 });

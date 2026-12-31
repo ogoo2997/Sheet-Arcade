@@ -62,15 +62,20 @@ function skillPage(){
   if(specific&&skillType!==i)return '';
   const owned=g.towers.filter(t=>t.type===i);
   const evo=v.evolution;
-  const links=owned.map(t=>btn((evo?'lab:evo:':'lab:locateGem:')+key(t.x,t.y),'',pos(t)+' '+rank(t.level)+(t.evolved?' ✓':''))).join('');
+  const links=owned.map(t=>btn((evo?'lab:evo:':'lab:locateGem:')+key(t.x,t.y),'',pos(t)+' '+rank(t.level)+(t.evolved?'　'+Number(t.evolved)+'/'+Forge.evoPrices[i].length:''))).join('');
   const spec=TD.recipes.find(r=>r.type===i);
   const formula=isPlay()&&spec?'<small class="skillFormula">'+recipeCode(spec)+'</small>':'';
-  const details='<div class="skillBase"><b>'+jewel(i,24)+'<span>'+(isPlay()&&!spec?gemLetters[i]+'　':'')+towerName(i)+formula+'</span></b><div>'+word(descOf(i),v.skill)+'</div></div>'+
-   (evo?'<div class="skillNext"><b>'+jewel(i,24,true)+word('進階 '+towerName(i),evo.name)+'</b><div>'+word('保留原等級與處理量，提升作業效果。',evo.desc)+'</div></div>':'');
+  const stages=[evo,v.second].filter(Boolean).map((form,k)=>{
+   const stage=k?2:true,price=Forge.evoPrices[i][k];
+   const caption=word(k?'二次加工':'進階加工',k?'二次進化':'進化');
+   return '<div class="skillNext"><b>'+jewel(i,24,stage)+'<span>'+titleOf({type:i,evolved:stage})+
+    '<small>'+caption+' · '+price+' '+fundsLabel()+'</small></span></b><div>'+word('保留原等級與處理量，提升作業效果。',form.desc)+'</div></div>'
+  }).join('');
+  const details='<div class="skillBase"><b>'+jewel(i,24)+'<span>'+(isPlay()&&!spec?gemLetters[i]+'　':'')+towerName(i)+formula+'</span></b><div>'+word(descOf(i),v.skill)+'</div></div>'+stages;
   const recipe=btn('lab:recipe:'+i,'',evo?'查配方':'查用途','drill');
   return '<article class="skillItem"><div>'+details+'</div><div class="skillLinks">'+recipe+links+'</div></article>'
  });
- const note=word('進階加工需達 Ⅳ，費用 '+Forge.evolutionPrice+'。點格號查閱已保留的項目。','每組配方合出一座 Ⅲ 階塔。觸發機率採本作數值。金色列為進化技能，達 Ⅳ 階可花 '+Forge.evolutionPrice+' 金解鎖。');
+ const note=word('複合品項可直接加工。金色列依次顯示每次加工的費用。','配方合出 Ⅲ 階塔後即可進化。金色列依次顯示各次進化的費用與技能。');
  return '<div class="atlasTabs">'+(specific?btn('lab:skills','left',word('所有品種','全部技能')):'')+'<span>'+note+'</span></div>'+
  (specific?rows[skillType]:headline(word('基本品種','基礎寶石'),'8 種')+rows.slice(0,8).join('')+headline(word('複合品種','特殊寶石與進化'),(TD.types.length-8)+' 種')+TD.recipes.map(r=>rows[r.type]).join(''))
 }
@@ -94,5 +99,5 @@ function routePage(){
   '<div><b>總步數</b><b>'+info.ground+'</b><b>'+info.air+'</b></div></div>';
  return '<div class="atlasTabs">'+controls+'<strong>'+TD.W+' × '+TD.H+'　·　中繼 '+(m.stops.length-2)+'　·　全線暢通</strong></div>'+
   '<div class="routePanel"><div>'+diagram+'<div class="routeKey"><span>地面實線</span><span>'+word('空運','飛行')+'虛線</span><span>占用 '+info.blocked+' 格</span><span>重走 '+info.revisited+' 步</span></div></div><div>'+
-  table+'<p class="labHint">點選區段，回到主圖查看本'+word('批','波')+'的'+(TD.air(waveView())?word('空運','飛行'):'地面')+'動線。</p></div></div>'
+  table+'<p class="labHint">點選區段，回到主圖查看本'+word('批','波')+'的'+(TD.air(waveView(),g)?word('空運','飛行'):'地面')+'動線。</p></div></div>'
 }

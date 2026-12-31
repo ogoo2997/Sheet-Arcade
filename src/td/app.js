@@ -45,7 +45,7 @@ let g=book.sheets[book.current],paused=g.phase==='running',cover=false,tab='å¸¸ç
 let toastId,saved=null,dirty=false,lastWrite=0,lag=0,lastFrame=0,meterTime=0;
 let sleeping=true,frameId=null;
 function validSheet(z){
- if(!Array.isArray(z.draft)||!Array.isArray(z.rocks)||!Array.isArray(z.draws)||!Number.isInteger(z.quality)||z.quality<0||z.quality>5)return false;
+ if(!Array.isArray(z.draft)||!Array.isArray(z.rocks)||!Array.isArray(z.draws)||!Number.isInteger(z.quality)||z.quality<0||z.quality>TD.maxQuality)return false;
  if(!z.towers.concat(z.draft).every(t=>Number.isInteger(t.type)&&TD.types[t.type]&&Number.isInteger(t.level)&&t.level>=1&&t.level<=6))return false;
  const path=Route.find(z);if(!path)return false;
  z.path=path;Forge.init(z);return true
@@ -64,9 +64,9 @@ const canEdit=()=>['build','pick','ready'].includes(g.phase);
 const waveView=()=>canEdit()?g.wave+1:g.wave;
 const canUndo=()=>canEdit()&&(g.memo||g.draft.length>0);
 const isDraft=t=>g.draft.includes(t);
-const currentPath=()=>TD.air(waveView())?TD.maps[g.map].path:g.path;
+const currentPath=()=>TD.air(waveView(),g)?TD.maps[g.map].path:g.path;
 const descOf=i=>isPlay()?TD.types[i].desc:labels[i];
-const traitOf=t=>isPlay()&&t.evolved?TD.types[t.type].evolution.desc:descOf(t.type);
+const traitOf=t=>isPlay()?TD.evolution(t)?.desc||descOf(t.type):descOf(t.type);
 const qualityAllowed=()=>g.phase==='build'&&!g.draft.length&&!g.draws.length;
 const pos=t=>coord(t.x,t.y);
 
@@ -216,7 +216,7 @@ function refresh(store=true){
  renderGrid();renderSide();meters();formula();resizeBoard();paint()
 }
 function fx(event){
- if(event.kind==='kill')g.income+=event.value;
+ if(event.kind==='kill'||event.kind==='bonus')g.income+=event.value;
  if(event.kind==='skill'&&!isPlay())return;
  if(!deep()&&effects.length<150)effects.push({...event,age:0,duration:event.kind==='shot'?.19:event.kind==='pulse'?.32:.53})
 }

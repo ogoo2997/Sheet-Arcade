@@ -4,7 +4,7 @@ const Forge=(()=>{
     {name:'蛋白石脈板',alias:'加速',code:'脈',color:'#167b68',desc:'提高範圍內寶石的攻速',effect:'攻速',negative:false,aura:'haste',values:[.12,.22,.34],ranges:[3,4,5],damage:[14,23,35],delay:.85},
     {name:'傷害石板',alias:'增產',code:'傷',color:'#bc5a21',desc:'提高範圍內寶石的攻擊與毒傷',effect:'攻擊與毒傷',negative:false,aura:'power',values:[.14,.26,.40],ranges:[3,4,5],damage:[21,34,50],delay:1.15},
     {name:'緩速石板',alias:'限速',code:'緩',color:'#2f6db6',desc:'降低範圍內敵人的移速，抗性會減弱效果',effect:'移速',negative:true,aura:'slow',values:[.14,.24,.34],ranges:[2.5,3.25,4],damage:[15,25,39],delay:1},
-    {name:'遠古石板',alias:'減阻',code:'古',color:'#8353a3',desc:'降低範圍內敵人的護甲，與寶石破甲取較高值',effect:'護甲',negative:true,aura:'shred',values:[.28,.48,.68],ranges:[2.5,3.25,4],damage:[19,32,51],delay:1.05},
+    {name:'遠古石板',alias:'減阻',code:'古',color:'#8353a3',desc:'降低範圍內敵人的物理減傷率，同類石板取最高值，再計算寶石扣甲',effect:'物理減傷率',negative:true,aura:'shred',values:[.28,.48,.68],ranges:[2.5,3.25,4],damage:[19,32,51],delay:1.05},
     {name:'法術石板',alias:'耗損',code:'法',color:'#904760',desc:'脈衝對護盾造成額外傷害，擊破後恢復原傷害',effect:'對盾',negative:false,values:[1,1.5,2],ranges:[3.5,4.25,5],damage:[28,43,67],delay:1.05},
     {name:'浮空石板',alias:'空運',code:'浮',color:'#996d10',desc:'脈衝對飛行敵人造成額外傷害',effect:'對空',negative:false,values:[.8,1.2,1.6],ranges:[4,5,6],damage:[25,39,62],delay:1},
     {name:'遠望石板',alias:'擴區',code:'望',color:'#42669d',desc:'提高範圍內寶石的射程',effect:'射程',negative:false,aura:'reach',values:[.07,.12,.18],ranges:[3,4,5],damage:[16,25,40],delay:1},
@@ -12,7 +12,7 @@ const Forge=(()=>{
     {name:'雷翼石板',alias:'空快',code:'翼',color:'#9b681c',desc:'提高附近寶石攻速，脈衝對飛行敵人造成雙倍傷害',effect:'攻速',negative:false,aura:'haste',values:[.20,.31,.43],vsAir:[1,1,1],ranges:[4.5,5.5,6.5],damage:[36,58,87],delay:.85},
     {name:'燼星石板',alias:'增損',code:'燼',color:'#b24246',desc:'提高附近寶石攻擊與毒傷，脈衝對盾額外造成 150% 傷害',effect:'攻擊與毒傷',negative:false,aura:'power',values:[.23,.35,.48],vsShield:[1.5,1.5,1.5],ranges:[4,5,6],damage:[45,69,103],delay:1},
     {name:'冰鏡石板',alias:'廣限',code:'鏡',color:'#246e98',desc:'緩速並提高附近寶石射程，各階射程增加 10%、15%、20%',effect:'移速',negative:true,aura:'slow',values:[.19,.29,.39],reach:[.10,.15,.20],ranges:[3.5,4.5,5.5],damage:[28,46,74],delay:.95},
-    {name:'裂泉石板',alias:'減回',code:'泉',color:'#7b4698',desc:'削減敵人護甲，脈衝暫停回血 2.5 秒',effect:'護甲',negative:true,aura:'shred',values:[.36,.57,.78],suppress:[2.5,2.5,2.5],ranges:[3.5,4.5,5.5],damage:[41,64,98],delay:1}
+    {name:'裂泉石板',alias:'減回',code:'泉',color:'#7b4698',desc:'降低物理減傷率，脈衝暫停回血 2.5 秒',effect:'物理減傷率',negative:true,aura:'shred',values:[.36,.57,.78],suppress:[2.5,2.5,2.5],ranges:[3.5,4.5,5.5],damage:[41,64,98],delay:1}
   ];
   slabs[4].vsShield=slabs[4].values;
   slabs[5].vsAir=slabs[5].values;
@@ -34,6 +34,12 @@ const Forge=(()=>{
     {name:'擴大射程',alias:'涵蓋',code:'距',color:'#2f6db6',desc:'延長所有寶石的射程',values:[.05,.10,.15],costs:[95,165,265]}
   ];
   const tierCosts=[55,95,155,245,360];
+  // Per-step fees keyed by tower ID. Evolution and the six grades are
+  // independent: every retained special tower can start its evolution.
+  const evoPrices={
+    8:[25,290],9:[45,250],10:[25,280],11:[100,150],12:[275],13:[30,290],
+    14:[180],15:[225],16:[225],17:[205],18:[175],19:[190],20:[275]
+  };
   const mutable=g=>g.phase==='build'||g.phase==='pick'||g.phase==='ready';
   const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
   const funds=n=>Number.isSafeInteger(n)&&n>=0;
@@ -42,13 +48,14 @@ const Forge=(()=>{
   const fields=new WeakMap();
 
   function init(g){
+    Gems.migrateQuality(g);
     // Existing slates and paid refinements remain useful after migration.
     if(funds(g.shards)&&!funds(g.legacyShards))g.legacyShards=g.shards;
     delete g.shards;delete g.shardWave;delete g.shardGain;
     g.research=research.map((tree,i)=>valid(g.research?.[i],tree.values.length)?g.research[i]:0);
     for(const t of g.towers){
       if((t.level!==5&&t.level!==6)||!valid(t.mastery,3)||!t.mastery)delete t.mastery;
-      if(t.evolved!==true||!hybrid(t)||t.level<4)delete t.evolved;
+      if(!hybrid(t)||(t.evolved!==true&&!(t.evolved===2&&evoPrices[t.type].length===2)))delete t.evolved;
     }
     for(const t of g.draft||[]){delete t.mastery;delete t.evolved}
     for(const r of g.rocks){
@@ -77,12 +84,16 @@ const Forge=(()=>{
     t.level++;
     return true;
   }
-  const evolutionPrice=150;
-  const evoCost=t=>hybrid(t)&&t.level>=4&&!t.evolved?evolutionPrice:0;
+  function evoCost(t){
+    if(!hybrid(t))return 0;
+    if(t.evolved===true)return evoPrices[t.type][1]||0;
+    return t.evolved==null||t.evolved===false?evoPrices[t.type][0]:0;
+  }
   function evolve(g,t){
     const price=evoCost(t);
     if(!mutable(g)||!price||!g.towers.includes(t)||!funds(g.cash)||g.cash<price)return false;
-    g.cash-=price;t.evolved=true;
+    g.cash-=price;
+    t.evolved=t.evolved===true?2:true;
     return true;
   }
   function fusionOptions(g,r){
@@ -158,5 +169,5 @@ const Forge=(()=>{
     return {...base,damage:Math.round(base.damage*damage),poison:Math.round(base.poison*damage),
       delay:base.delay/speed,range:base.range*(1+bonus(g,2)+reach)+.25*mastery};
   }
-  return {slabs,patterns,fusions,fusionOptions,fuse,pulse,engraved,research,init,study,cost,improve,evolutionPrice,evoCost,evolve,stats,field};
+  return {slabs,patterns,fusions,fusionOptions,fuse,pulse,engraved,research,init,study,cost,improve,evoPrices,evoCost,evolve,stats,field};
 })();
