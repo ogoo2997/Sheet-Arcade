@@ -26,10 +26,17 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const tints=['#c23849','#2360bb','#137755','#b4740a','#7942ad','#47648e','#007e99','#9a507d','#b43d73','#00866a','#b77c0e','#6a4db8','#1574bc','#b44724','#007e94','#813379'];
 const cuts=['#ec4660','#3484e9','#13aa76','#f5b126','#a55ae7','#95accc','#20bcd1','#dc84af','#ef659d','#24be92','#ffb635','#8965ed','#3894ff','#f67239','#22bec9','#b842aa'];
 const labels=['整批處理','延緩流速','持續處理','連鎖反應','空運加成','快速單件','加強後續處理','周邊加速','整批延緩','持續降速','多線處理','連鎖強化','空運加速','重件分揀','降速增效','持續增效'];
-const codes=['紅','藍','綠','黃','紫','鑽','海','蛋','焰','翠','蜂','雷','星','隕','汐','蝕'];
+const codes=['紅','藍','翠','黃','紫','鑽','海','蛋','銀','玉','孔','晶','貓','星','彩','血'];
+const gemLetters=['R','S','E','T','A','D','Q','O'];
+const gradeNames=['','碎裂','瑕疵','普通','無瑕','完美','巨型'];
 const difficultyNames=['輕量','標準','高負載'];
 const rank=n=>['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ'][n]||'';
 const tag=(t)=>towerName(t.type)+' '+rank(t.level)+(t.mastery?' +'+t.mastery:'');
+// The compact labels keep recipe rows and inventory cells readable.
+function gemTitle(t){
+ if(!isPlay()||t.type>=8)return tag(t);
+ return gradeNames[t.level]+(t.level===6?'':'的')+towerName(t.type)+'　'+gemLetters[t.type]+t.level+(t.mastery?' +'+t.mastery:'')
+}
 function jewel(i,size=24){
  if(deep())return '<i class="colorchip" style="background:'+tints[i]+'"></i>';
  const shape=i>=8?[[12,1],[18,4],[23,10],[20,18],[12,23],[4,18],[1,10],[6,4]]:[

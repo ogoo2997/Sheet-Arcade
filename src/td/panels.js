@@ -74,7 +74,7 @@ function sampleList(){
   const t=g.draft[i];
   if(!t)return '<div class="gslot blank"><em>'+two(i+1)+'</em><i></i><span>尚未取樣</span><span>—</span></div>';
   const name=tag(t),addr=pos(t),ways=picking?TD.options(g,t).length:0,plates=picking?TD.slabOptions(g,t).length:0;
-  return '<button class="gslot" data-action="sample:'+i+'" title="'+name+'　'+descOf(t.type)+'"><em>'+two(i+1)+'</em>'+badge(t.type,21)+ '<span><b>'+name+'</b>'+(ways||plates?'<span class="ways">'+(ways?'合成':'')+(ways&&plates?' · ':'')+(plates?word('加工','石板'):'')+'</span>':'')+'<small>'+descOf(t.type)+'</small></span><span class="adr">'+addr+'</span>'+icon('right',14)+'</button>'
+  return '<button class="gslot" data-action="sample:'+i+'" title="'+gemTitle(t)+'　'+descOf(t.type)+'"><em>'+two(i+1)+'</em>'+badge(t.type,21)+ '<span><b>'+name+'</b>'+(ways||plates?'<span class="ways">'+(ways?'合成':'')+(ways&&plates?' · ':'')+(plates?word('加工','石板'):'')+'</span>':'')+'<small>'+descOf(t.type)+'</small></span><span class="adr">'+addr+'</span>'+icon('right',14)+'</button>'
  }).join('');
  const price=TD.qualityCost(g);
  return '<div class="sectionhead"><b>'+word('本批取樣','本波寶石')+'</b>'+chip(g.draft.length+' / 5')+'</div>'+
@@ -98,7 +98,7 @@ function detailSide(t){
  const s=towerStats(t),offers=TD.options(g,t),picking=draft&&g.phase==='pick',permanent=g.towers.includes(t);
  const attrs=[s.splash?'範圍半徑 '+s.splash+' 格':'',s.poison?'毒傷 '+s.poison+' / 秒':'',s.slow?'減速 '+Math.round(s.slow*100)+'%':'',s.shred?'破甲 '+Math.round(s.shred*100)+'%':'',s.antiair>1?'對空 ×'+s.antiair:'',s.aura?'光環 +'+Math.round(s.aura*100)+'% · '+s.auraRange+' 格':'',s.multi>1?'同時 '+s.multi+' 個目標':'',s.chain?'連鎖 '+s.chain+' 個目標':'',t.haste&&g.phase==='running'?'攻速 +'+Math.round(t.haste*100)+'%':''].filter(Boolean);
  const data=(name,v)=>'<div><span>'+name+'</span><b>'+v+'</b></div>';
- let line=title+'<div class="iname">'+badge(t.type,30)+'<div><b>'+tag(t)+'</b><small>'+descOf(t.type)+'</small></div></div>'+
+ let line=title+'<div class="iname">'+badge(t.type,30)+'<div><b>'+gemTitle(t)+'</b><small>'+descOf(t.type)+'</small></div></div>'+
  '<div class="spec">'+data(word('單次處理','傷害'),s.damage)+data(word('涵蓋範圍','射程'),fixed(s.range)+' 格')+data('間隔',fixed(s.delay,3)+' 秒')+data(word('累計處理','擊退'),'<span id="tkills">'+t.kills+'</span>')+'</div>';
  if(isPlay()&&attrs.length)line+='<div class="effectText">'+attrs.join('　')+'</div>';
  if(picking){
@@ -168,7 +168,7 @@ function resultBox(){
 function qualityBox(){
  const price=TD.qualityCost(g);
  const table=[g.quality,...(price?[g.quality+1]:[])].map(level=>'<tr><td>品管 '+level+'</td>'+TD.odds({...g,quality:level}).map(n=>'<td>'+n+'%</td>').join('')+'</tr>').join('');
- popup('品管等級','<p>每次提升會改變後續抽樣的等級機率。效果持續到本頁重設。</p><div class="logwrap"><table><tr><td>分級</td>'+arr(5,i=>'<td>'+rank(i+1)+'</td>').join('')+'</tr>'+table+'</table></div><p class="reason">'+(!price?'已達最高等級。':!qualityAllowed()?'每批首次放置前才能提升。復原落點會保留已抽的樣品。':g.cash<price?'目前餘額 '+g.cash+'，尚差 '+(price-g.cash)+'。':'本次會扣除 '+price+'，本批起適用。')+'</p><div class="endactions">'+btn('close','','關閉')+(price?btn('quality','up','提升　'+price,'primary',disabled(!qualityAllowed()||price>g.cash)):'')+'</div>')
+ popup('品管等級','<p>每次提升會改變後續抽樣的等級機率。效果持續到本頁重設。</p><div class="logwrap"><table><tr><td>分級</td>'+arr(5,i=>'<td>'+rank(i+1)+(isPlay()?'<br>'+gradeNames[i+1]:'')+'</td>').join('')+'</tr>'+table+'</table></div><p class="reason">'+(!price?'已達最高等級。':!qualityAllowed()?'每批首次放置前才能提升。復原落點會保留已抽的樣品。':g.cash<price?'目前餘額 '+g.cash+'，尚差 '+(price-g.cash)+'。':'本次會扣除 '+price+'，本批起適用。')+'</p><div class="endactions">'+btn('close','','關閉')+(price?btn('quality','up','提升　'+price,'primary',disabled(!qualityAllowed()||price>g.cash)):'')+'</div>')
 }
 function helpBox(){
  if(cover)return popup('工作表說明','<p>選取儲存格可查看數值或公式，點欄位標題排序。工具列可篩選待出貨資料、匯出 CSV。表中資料為本機範例。</p><p>點右上方「返回排程」回到作業區，或按 Esc 回到庫存總覽。</p>');

@@ -12,6 +12,7 @@ const boot=Function('document','localStorage',source+`
   refresh(false);
   return {TD,Forge,project,cleanGoals,goalSummary,goalsPage,towerKey,refresh,save,undo,switchMap,
     craftSpec,materialState,watchSummary,offerList,matchGroups,towerPage,
+    gemTitle,slabTitle,mode:value=>{style=value},
     watch:id=>cutAction('watch',id),lower:t=>{selection=t;cutAction('lower')},
     cast:(t,i)=>{selection=t;cutAction('cast',i)},commit:(t,o)=>{selection=t;commitGem(o)},
     get g(){return g},pin:id=>labAction(['pin',id]),buy:id=>labAction(['buy',id]),
@@ -23,6 +24,20 @@ function game(store=new Map()){
   return boot(document,storage);
 }
 const gem=(x,type,level=1)=>({x,y:0,type,level,target:0,kills:0,cooldown:0});
+test('Localized names resolve existing type IDs without changing work mode labels or adding a second suffix',()=>{
+  const app=game();
+  const plate={slab:0,rank:3};
+  assert.equal(app.slabTitle(plate),'加速模組 Ⅲ');
+  app.mode(1);assert.equal(app.gemTitle(gem(0,6,6)),'規格 07 Ⅵ');
+  app.mode(2);
+  assert.equal(app.gemTitle(gem(0,6,6)),'巨型海藍寶石　Q6');
+  assert.equal(app.gemTitle(gem(0,2,1)),'碎裂的翡翠　E1');
+  assert.equal(app.craftSpec('r.0').title,'銀 Ⅲ');
+  assert.equal(app.craftSpec('r.8').title,'銀 Ⅴ');
+  assert.equal(app.craftSpec('s.2').title,'蛋白石脈板 Ⅲ');
+  for(const s of app.Forge.patterns)
+    assert.equal(app.slabTitle(s).split(' ')[0],app.Forge.slabs[s.slab].name);
+});
 function board(app){
   const t=gem(1,8,3),base=gem(2,3),r={x:8,y:0};
   app.g.towers.push(t,base);app.g.rocks.push(r);

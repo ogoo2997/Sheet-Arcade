@@ -3,7 +3,7 @@
 const fixed=(x,d=2)=>Number(x.toFixed(d));
 const amount=n=>n>=1e7?n.toExponential(2):n.toLocaleString('en-US');
 const percent=n=>fixed(n*100,1)+'%';
-const slabName=s=>word(s.alias+'模組',s.name+'石板');
+const slabName=s=>word(s.alias+'模組',s.name);
 const slabTitle=r=>slabName(Forge.slabs[r.slab])+' '+rank(r.rank);
 const fundsLabel=()=>word('預算','金幣');
 const towerAction=t=>t.type<8?word('同級併件','同級合成'):Forge.cost(t)?word('複合升級','複合寶石升階'):word('已完成','已滿級');

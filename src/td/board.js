@@ -25,7 +25,7 @@ function renderGrid(){
   }else if(t&&t.type!=null){
    const draft=isDraft(t);
    cl+=draft?' sample':' made';if(t.mastery)cl+=' refined';if(t.type>=8)cl+=' special';
-   styleText='--color:'+tints[t.type]+';--tint:'+cuts[t.type]+';';desc=(draft?'樣品 ':'成品 ')+tag(t);
+   styleText='--color:'+tints[t.type]+';--tint:'+cuts[t.type]+';';desc=(draft?'樣品 ':'成品 ')+gemTitle(t);
    content=deep()?two(t.type+1)+t.level:'<span class="stonecell">'+(isPlay()?jewel(t.type,23):'<i class="seedDot"></i>'+codes[t.type])+'<small>'+(t.mastery?'+'+t.mastery:t.level)+'</small></span>'
   }else if(t?.slab!=null){
    const s=Forge.slabs[t.slab];cl+=' stone engraved';desc=slabTitle(t);
@@ -63,7 +63,7 @@ function formula(){
   const {x,y}=p,t=anyAt(x,y);
   if(t?.type!=null){
    const f=towerStats(t);
-   value=tag(t)+'　｜　'+descOf(t.type)+'　｜　'+word('處理量','傷害')+' '+f.damage+'　'+word('範圍','射程')+' '+fixed(f.range)+' 格　間隔 '+fixed(f.delay,3)+' 秒'
+   value=gemTitle(t)+'　｜　'+descOf(t.type)+'　｜　'+word('處理量','傷害')+' '+f.damage+'　'+word('範圍','射程')+' '+fixed(f.range)+' 格　間隔 '+fixed(f.delay,3)+' 秒'
   }else if(t?.slab!=null)value=slabTitle(t)+'　｜　'+slabEffect(Forge.slabs[t.slab],t.rank);
   else if(t)value=word('封存格，點選可拆除。','石牆可以拆除。石板只能使用本波的五顆寶石製作。');
   else if(stopAt(x,y)>=0)value='固定節點，必須保持暢通。';

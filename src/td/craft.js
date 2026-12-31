@@ -81,7 +81,8 @@ function gemsPage(){
   return subset.length?group(subset,'複合配方　'+rank(level)):''
  }).join('')+
  headline(word('品種說明','基礎寶石'),'抽取 Ⅰ–Ⅴ　／　合成上限 Ⅵ')+
- '<div class="basicIndex">'+TD.types.slice(0,8).map((t,i)=>'<div>'+jewel(i,22)+'<div><b>'+towerName(i)+'</b><small>'+descOf(i)+'</small></div></div>').join('')+'</div>'
+ (isPlay()?'<p class="cutGuide">'+arr(6,i=>rank(i+1)+' '+gradeNames[i+1]).join('　')+'</p>':'')+
+ '<div class="basicIndex">'+TD.types.slice(0,8).map((t,i)=>'<div>'+jewel(i,22)+'<div><b>'+towerName(i)+(isPlay()?' · '+gemLetters[i]:'')+'</b><small>'+descOf(i)+'</small></div></div>').join('')+'</div>'
 }
 function slateRow(spec){
  const {recipe:r}=spec,s=Forge.slabs[r.slab],state=materialState(spec),p=Forge.pulse(r,waveView());

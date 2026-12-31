@@ -1,12 +1,12 @@
 const Forge=(()=>{
   'use strict';
   const slabs=[
-    {name:'疾風',alias:'加速',code:'速',color:'#167b68',desc:'提高範圍內寶石的攻速',values:[.12,.22,.34],ranges:[3,4,5],damage:[14,23,35],delay:.85},
-    {name:'烈陽',alias:'增產',code:'攻',color:'#bc5a21',desc:'提高範圍內寶石的攻擊與毒傷',values:[.14,.26,.40],ranges:[3,4,5],damage:[21,34,50],delay:1.15},
-    {name:'寒霜',alias:'限速',code:'緩',color:'#2f6db6',desc:'降低範圍內敵人的移速，抗性會減弱效果',values:[.14,.24,.34],ranges:[2.5,3.25,4],damage:[15,25,39],delay:1},
-    {name:'破甲',alias:'減阻',code:'破',color:'#8353a3',desc:'降低範圍內敵人的護甲，與寶石破甲取較高值',values:[.28,.48,.68],ranges:[2.5,3.25,4],damage:[19,32,51],delay:1.05},
-    {name:'蝕月',alias:'耗損',code:'蝕',color:'#904760',desc:'脈衝對護盾造成額外傷害，擊破後恢復原傷害',values:[1,1.5,2],ranges:[3.5,4.25,5],damage:[28,43,67],delay:1.05},
-    {name:'天雷',alias:'空運',code:'雷',color:'#996d10',desc:'脈衝對飛行敵人造成額外傷害',values:[.8,1.2,1.6],ranges:[4,5,6],damage:[25,39,62],delay:1}
+    {name:'蛋白石脈板',alias:'加速',code:'脈',color:'#167b68',desc:'提高範圍內寶石的攻速',values:[.12,.22,.34],ranges:[3,4,5],damage:[14,23,35],delay:.85},
+    {name:'傷害石板',alias:'增產',code:'傷',color:'#bc5a21',desc:'提高範圍內寶石的攻擊與毒傷',values:[.14,.26,.40],ranges:[3,4,5],damage:[21,34,50],delay:1.15},
+    {name:'緩速石板',alias:'限速',code:'緩',color:'#2f6db6',desc:'降低範圍內敵人的移速，抗性會減弱效果',values:[.14,.24,.34],ranges:[2.5,3.25,4],damage:[15,25,39],delay:1},
+    {name:'遠古石板',alias:'減阻',code:'古',color:'#8353a3',desc:'降低範圍內敵人的護甲，與寶石破甲取較高值',values:[.28,.48,.68],ranges:[2.5,3.25,4],damage:[19,32,51],delay:1.05},
+    {name:'法術石板',alias:'耗損',code:'法',color:'#904760',desc:'脈衝對護盾造成額外傷害，擊破後恢復原傷害',values:[1,1.5,2],ranges:[3.5,4.25,5],damage:[28,43,67],delay:1.05},
+    {name:'浮空石板',alias:'空運',code:'浮',color:'#996d10',desc:'脈衝對飛行敵人造成額外傷害',values:[.8,1.2,1.6],ranges:[4,5,6],damage:[25,39,62],delay:1}
   ];
   // A longer matching pattern offers a higher rank in the same hand. Repeated
   // colors require distinct gems, and no grade, gold or stored tower is needed.
