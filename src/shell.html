@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>庫存異動彙總表</title>
+<style>/*@styles.css*/</style></head><body>
+<header><span class="mark" data-icon="sheet"></span><strong>庫存異動彙總表</strong><span class="sep"></span><span class="line" id="saved"></span><div class="grow"></div><div class="line"><button data-a="undo" title="復原  Ctrl + Z" aria-label="復原" data-icon="undo"></button><button data-a="redo" title="重做  Ctrl + Y" aria-label="重做" data-icon="redo"></button></div><span class="sep"></span><button id="report" data-a="report"></button></header>
+<nav id="nav"></nav><div id="ribbon" class="bar"></div>
+<div class="formula"><input id="addr" aria-label="儲存格位址" maxlength="4" autocomplete="off"><span class="sep"></span><button data-a="cancel" data-icon="cross" title="取消編輯" aria-label="取消編輯"></button><button data-a="commit" data-icon="check" id="commit" title="輸入" aria-label="輸入"></button><span id="fx">fx</span><input id="expr" aria-label="輸入數值" inputmode="numeric" autocomplete="off"></div>
+<main tabindex="-1" id="scroller"><div id="paper"></div></main>
+<div class="tabs"><button data-a="prev" title="上一張工作表" aria-label="上一張工作表" data-icon="left"></button><button data-a="next" title="下一張工作表" aria-label="下一張工作表" data-icon="right"></button><div class="sep"></div><div id="gameTabs"></div><div class="trail" id="sheets"></div><button data-a="random" title="新增臨時批次" aria-label="新增臨時批次" data-icon="plus"></button></div>
+<footer><span id="status" role="status">就緒</span><span id="footHelp"></span><div class="grow"></div><span id="footData"></span><div class="group"><button data-a="minus" aria-label="縮小">−</button><input type="range" id="zoom" min="60" max="150" step="5" aria-label="縮放"><button data-a="plus" aria-label="放大">+</button><button data-a="fit" id="percentage" title="自動符合視窗"></button></div></footer>
+<dialog id="modal"></dialog>
+<script>/*@engine.js*/</script>
+<script>window.DESK_CASES=/*@cases.json*/;</script>
+<script>/*@logic.js*/</script>
+<script id="engines">/*@west.js*/
+/*@five.js*/
+/*@east.js*/</script><script>/*@view.js*//*@pieces.js*//*@games.js*//*@events.js*//*@ledger.js*/build(true);
+</script>
+</body></html>
