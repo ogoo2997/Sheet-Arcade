@@ -34,7 +34,7 @@ test('Localized names resolve existing type IDs without changing work mode label
   assert.equal(app.gemTitle(gem(0,6,6)),'巨型海藍寶石　Q6');
   assert.equal(app.gemTitle(gem(0,2,1)),'碎裂的翡翠　E1');
   assert.equal(app.craftSpec('r.0').title,'銀 Ⅲ');
-  assert.equal(app.craftSpec('r.8').title,'銀 Ⅴ');
+  assert.equal(app.craftSpec('r.8').title,'鈾238 Ⅲ');
   assert.equal(app.craftSpec('s.2').title,'蛋白石脈板 Ⅲ');
   for(const s of app.Forge.patterns)
     assert.equal(app.slabTitle(s).split(' ')[0],app.Forge.slabs[s.slab].name);
@@ -206,13 +206,13 @@ test('A tracked recipe counts exact grades across waves and waits for the player
   app.watch('r.0');
   assert.equal(g.watch,'r.0');
   assert.equal(state().count,0);
-  const first=draw(app,[0,4,5,6,7]);
+  const first=draw(app,[5,4,0,6,7]);
   app.commit(first[0]);
   assert.equal(state().count,1);assert.equal(state().ready,false);
   // Next hand contributes the yellow stone and an over-grade blue stone.
   g.phase='build';g.wave++;
-  const second=draw(app,[3,1,6,5,4]);
-  assert.deepEqual(state().matches.map(m=>m.status),['match','high','match']);
+  const second=draw(app,[3,1,6,0,4]);
+  assert.deepEqual(state().matches.map(m=>m.status),['high','match','match']);
   assert.equal(state().ready,false);assert.match(app.watchSummary(),/可降/);
   const retained=g.towers[0];
   assert.deepEqual(app.offerList(retained,spec.id),[]);
@@ -265,15 +265,15 @@ test('Same-grade groups track eligible pairs and quads, with full-grade and part
   assert.deepEqual(app.offerList(draft[3],'p.3.4'),[]);
 });
 
-test('An exact S2 is protected when the same formula also needs an S1',()=>{
-  const app=game(),{g}=app,spec=app.craftSpec('r.16');
-  const keep=gem(1,1,2),spare=gem(3,1,4);
-  g.towers.push(keep,gem(2,6,1));
+test('An exact R2 is protected when the same formula also needs an R1',()=>{
+  const app=game(),{g}=app,spec=app.craftSpec('r.2');
+  const keep=gem(1,0,2),spare=gem(3,0,4);
+  g.towers.push(keep,gem(2,4,1));
   const status=()=>app.materialState(spec).matches.map(m=>m.status);
-  assert.deepEqual(status(),['missing','match','match']);
+  assert.deepEqual(status(),['match','missing','match']);
   assert.deepEqual(app.trimChoices(spec),[]);
   g.towers.push(spare);
-  assert.deepEqual(status(),['high','match','match']);
+  assert.deepEqual(status(),['match','high','match']);
   assert.deepEqual(app.trimChoices(spec),[{t:spare,level:1}]);
   app.trim(spec.id,1,1);assert.equal(keep.level,2);
   app.trim(spec.id,3,2);assert.equal(spare.level,4);
@@ -283,19 +283,48 @@ test('An exact S2 is protected when the same formula also needs an S1',()=>{
   app.undo();assert.equal(app.g.towers[2].level,4);
 });
 
-test('The catalogue counts distinct spare diamonds and permits either grade when both slots are high',()=>{
+test('Pink Diamond and Paraiba use distinct physical copies and exact grades',()=>{
   const app=game(),{g}=app;
-  g.towers.push(gem(1,5),gem(2,0));
-  const spec=app.craftSpec('r.18');
+  g.towers.push(gem(1,5,5),gem(2,3,3));
+  const spec=app.craftSpec('r.10');
   assert.equal(app.materialState(spec).ready,false);
-  g.towers.push(gem(3,5,3));
+  assert.deepEqual(app.trimChoices(spec),[]);
+  g.towers.push(gem(3,5,4));
   assert.equal(app.trimChoices(spec).length,1);
-  app.trim(spec.id,3,1);assert.equal(app.materialState(spec).ready,true);
-  g.towers=[gem(1,1,3),gem(2,1,4),gem(3,6,1)];
-  const t=app.craftSpec('r.16');
-  assert.deepEqual(app.trimChoices(t).map(o=>[o.t.x,o.level]),[[1,1],[2,1],[1,2],[2,2]]);
-  app.trim(t.id,1,2);
-  assert.deepEqual(app.trimChoices(t).map(o=>[o.t.x,o.level]),[[2,1]]);
+  app.trim(spec.id,3,3);assert.equal(app.materialState(spec).ready,true);
+  g.towers=[gem(1,6,6),gem(2,6,6),gem(3,7,4),gem(4,2,2)];
+  const t=app.craftSpec('r.12');
+  assert.deepEqual(app.trimChoices(t).map(o=>[o.t.x,o.level]),[[1,5],[2,5],[1,2],[2,2]]);
+  app.trim(t.id,1,5);
+  assert.deepEqual(app.trimChoices(t).map(o=>[o.t.x,o.level]),[[2,2]]);
+  app.trim(t.id,2,2);
+  const [offer]=app.offerList(g.towers[0],t.id);
+  assert.equal(offer.o.parts.length,4);app.commit(g.towers[0],offer.o);
+  assert.equal(g.towers[0].type,20);
+  assert.equal(g.towers[0].level,3);
+  assert.equal(g.rocks.length,3);
+});
+
+test('The previous double catalogue migrates watches by output, once, on all maps and checkpoints',()=>{
+  const store=new Map(),a=game(store);
+  a.save();
+  const [key,value]=[...store][0],legacy=JSON.parse(value);
+  delete legacy.recipeSet;
+  const [north,middle,south]=legacy.sheets;
+  north.watch='r.10';north.memo={watch:'r.15'};north.retry={watch:'r.25'};
+  north.prePick={watch:'r.18'};
+  middle.watch='s.12';south.watch='r.19';
+  north.towers.push({...gem(1,18,5),evolved:true,kills:9});
+  store.set(key,JSON.stringify(legacy));
+  const b=game(store);
+  assert.equal(b.g.watch,'r.1');assert.equal(b.g.memo.watch,'r.7');
+  assert.equal(b.g.retry.watch,'r.12');assert.equal(b.g.prePick.watch,'r.10');
+  assert.equal(b.g.towers[0].kills,9);assert.equal(b.g.towers[0].evolved,true);
+  b.switchMap(1);assert.equal(b.g.watch,'s.12');
+  b.switchMap(2);assert.equal(b.g.watch,'r.8');
+  b.switchMap(0);b.save();
+  const c=game(store);
+  assert.equal(c.g.watch,'r.1');assert.equal(c.g.prePick.watch,'r.10');
 });
 
 test('Evolution replaces a tier goal at the same cell and survives reload, undo and re-purchase',()=>{
@@ -322,7 +351,11 @@ test('Skill, recipe, slab and route panels share game definitions and do not cha
     if(t.evolution)assert(details.includes(t.evolution.name)&&details.includes(t.evolution.desc));
   }
   for(const {slab} of Forge.fusions)assert(pairs.includes(Forge.slabs[slab].name));
-  assert.equal((app.gemsPage().match(/class="cutRow /g)||[]).length,26);
+  assert.equal((app.gemsPage().match(/class="cutRow /g)||[]).length,13);
+  for(const [i,formula] of ['S1 + D1 + T1','O1 + E1 + Q1','R2 + R1 + A1','E3 + O3 + S2','E5 + S4 + T2','E4 + R3 + A2','S5 + T4 + R4','R5 + Q4 + A3','T5 + O2 + S3','A5 + A4 + D2','D5 + T3 + D3','O5 + D4 + Q3','Q5 + O4 + E2 + Q2'].entries()){
+    const r=TD.recipes[i];
+    assert(details.includes(TD.types[r.type].name+'<small class="skillFormula">'+formula+'</small>'));
+  }
   assert.equal((app.slabPage().match(/class="cutRow /g)||[]).length,24);
   for(let i=0;i<TD.types.length;i++){
     app.filterBy(i);

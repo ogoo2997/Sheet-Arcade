@@ -86,7 +86,7 @@ case 'flow':markedLeg=-1;opts.flow=!opts.flow;break;
   }
   case 'qualityInfo':return qualityBox();
   case 'quality':dialog.close();return upgradeQuality();
-  case 'reroll':return popup('重新抽樣','<p>花費 '+TD.rerollCost(g)+' 重新抽取 5 顆寶石，位置維持不變。本次重抽無法復原。</p><div class="endactions">'+btn('close','','取消')+btn('rerollYes','refresh','確認重抽','primary')+'</div>');
+  case 'reroll':return popup('重新抽樣','<p>'+(TD.rerollCost(g)?'花費 '+TD.rerollCost(g)+' 重新抽取 5 顆寶石':word('首批全為空運品項，可免費重新抽樣','首波五顆都是紫晶，只能對空，可免費重抽'))+'，位置維持不變。本次重抽無法復原。</p><div class="endactions">'+btn('close','','取消')+btn('rerollYes','refresh','確認重抽','primary')+'</div>');
   case 'rerollYes':dialog.close();return reroll();
   case 'remove':return removeConfirm();
   case 'removeYes':dialog.close();return removeItem();

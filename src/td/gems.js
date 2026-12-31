@@ -9,35 +9,30 @@ const Gems=(()=>{
     [ 0, 7,45,43,5]
   ];
   const prices=[85,150,245,330,365];
-  // Keep the early/advanced IDs of the original eight lines stable for
-  // bookmarked recipes. The next five lines add repeats and four-piece cuts.
-  const series=(start,level,rows)=>rows.map(([needs,grades],i)=>({type:start+i,level,needs,grades}));
+  // Recipe order is used for bookmarks. Tower IDs are independent of that order.
+  const R=0,S=1,E=2,T=3,A=4,D=5,Q=6,O=7;
+  const recipe=(type,needs,grades)=>({type,level:3,needs,grades});
   const recipes=[
-    ...series(8,3,[
-      [[0,1,3],[1,1,1]], [[1,2,4],[1,2,1]],
-      [[2,3,7],[1,1,1]], [[3,6,4],[2,1,1]],
-      [[4,5,7],[1,2,2]], [[0,5,6],[2,1,1]],
-      [[6,1,3],[1,2,1]], [[7,0,2],[1,2,2]]
-    ]),
-    ...series(8,5,[
-      [[0,1,6],[4,3,2]], [[1,2,0],[3,4,3]],
-      [[2,3,7,5],[3,3,2,2]], [[3,6,4],[4,3,3]],
-      [[4,5,7],[4,3,2]], [[0,5,6],[4,3,2]],
-      [[6,1,2],[4,3,3]], [[7,0,2],[4,3,3]]
-    ]),
-    ...series(16,3,[
-      [[1,1,6],[1,2,1]], [[3,0,7],[1,1,2]], [[5,5,0],[1,1,1]],
-      [[6,4,5],[1,2,1]], [[2,3,5],[1,1,2]]
-    ]),
-    ...series(16,5,[
-      [[1,1,6,7],[3,4,2,2]], [[3,0,7,4],[3,4,3,2]], [[5,0,5,1],[3,4,3,2]],
-      [[6,4,5,2],[3,4,3,2]], [[2,3,3,5],[3,3,4,3]]
-    ])
+    recipe(8, [S,D,T],  [1,1,1]),
+    recipe(10,[O,E,Q],  [1,1,1]),
+    recipe(13,[R,R,A],  [2,1,1]),
+    recipe(9, [E,O,S],  [3,3,2]),
+    recipe(16,[E,S,T],  [5,4,2]),
+    recipe(11,[E,R,A],  [4,3,2]),
+    recipe(14,[S,T,R],  [5,4,4]),
+    recipe(15,[R,Q,A],  [5,4,3]),
+    recipe(19,[T,O,S],  [5,2,3]),
+    recipe(17,[A,A,D],  [5,4,2]),
+    recipe(18,[D,T,D],  [5,3,3]),
+    recipe(12,[O,D,Q],  [5,4,3]),
+    recipe(20,[Q,O,E,Q],[5,4,2,2])
   ];
   const mutable=g=>g.phase==='build'||g.phase==='pick'||g.phase==='ready';
   const odds=g=>oddsTable[g.quality].slice();
   const qualityCost=g=>prices[g.quality]||0;
-  const rerollCost=g=>26+4*g.quality;
+  const fullHand=g=>g.phase==='pick'&&g.draft.length===5;
+  // A first hand of air-only gems cannot earn any gold on the ground wave.
+  const rerollCost=g=>g.wave===0&&fullHand(g)&&g.draft.every(t=>t.type===A)?0:26+4*g.quality;
   function init(g,seed){
     g.quality=0;
     g.draws=[];
@@ -82,7 +77,7 @@ const Gems=(()=>{
   }
   function reroll(g){
     const cost=rerollCost(g);
-    if(g.phase!=='pick'||g.draft.length!==5||g.cash<cost)return false;
+    if(!fullHand(g)||g.cash<cost)return false;
     g.cash-=cost;
     g.draws=g.draft.map(()=>roll(g));
     g.draft=g.draft.map(({x,y},i)=>stone(x,y,g.draws[i]));
@@ -104,7 +99,6 @@ const Gems=(()=>{
     g.draft=[];g.draws=[];g.phase='ready';
     return true;
   }
-  const fullHand=g=>g.phase==='pick'&&g.draft.length===5;
   function canDowngrade(g,t){
     return !!(mutable(g)&&t&&t.type<8&&t.level>1&&!t.mastery&&
       (g.towers.includes(t)||(fullHand(g)&&g.draft.includes(t))));

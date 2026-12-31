@@ -11,7 +11,8 @@ test('All six grades keep slowdown and armor reduction in bounds',()=>{
   assert(stats.shred>=0&&stats.shred<=1);
   assert(stats.slow>=0&&stats.slow<1);
  }
- assert.equal(TD.stats(14,6).shred,1);
+ assert.equal(TD.stats(14,6).shred,0);
+ assert.equal(TD.stats(20,6).shred,.98);
 });
 function advance(g,emit){
   let frames=0;
@@ -54,11 +55,14 @@ test('All eight opening gems and thirteen hybrids work alone, stable stats and e
    assert(b.damage>a.damage&&b.range>=a.range&&a.delay>0);
   }
   for(const [map,x,y] of [[0,6,13],[1,17,6],[2,7,19]]){
-   const g=TD.create(map,1,3);g.towers=[stone(i,x,y)];g.phase='ready';assert(TD.start(g));
+   const g=TD.create(map,1,3),air=i===4||i===11;
+   g.towers=[stone(i,x,y,air?3:1)];g.phase='ready';g.wave=air?3:0;
+   const {count,totalBounty,bonus}=TD.intel(g);
+   assert(TD.start(g));
    const events=[];advance(g,e=>events.push(e));
-   assert.equal(g.kills,8);assert.equal(g.towers[0].kills,8);
-   assert.equal(g.leaks,0);assert.equal(g.cash,52);
-   assert.equal(events.filter(e=>e.kind==='kill').length,8);
+   assert.equal(g.kills,count);assert.equal(g.towers[0].kills,count);
+   assert.equal(g.leaks,0);assert.equal(g.cash,totalBounty+bonus);
+   assert.equal(events.filter(e=>e.kind==='kill').length,count);
    assert(events.some(e=>e.kind==='shot'&&e.type===i));
   }
  }
@@ -77,23 +81,27 @@ test('Ground units follow recalculated path while airborne units ignore obstacle
   else {assert(Math.abs(e.x)<1e-6);assert(Math.abs(e.y-14)>.98)}
  }
 });
-test('Poison, frost, armor reduction, chain, haste and kill ownership survive saves',()=>{
+test('Poison, frost, armor reduction, multishot, haste and kill ownership survive saves',()=>{
  const g=TD.create(0,1,80);g.wave=16;g.phase='ready';
- g.towers=[stone(7,5,12),stone(12,6,12),stone(2,4,13),stone(1,6,13),stone(6,7,13),stone(3,5,15)];
+ g.towers=[stone(7,5,12),stone(12,6,12),stone(2,4,13),stone(1,6,13),stone(17,7,13),stone(3,5,15)];
  assert(TD.start(g));
- assert.equal(g.towers[2].haste,TD.stats(12).aura);
+ assert.equal(g.towers[2].haste,TD.stats(7).aura);
+ assert.equal(TD.effective(g,g.towers[2]).powerBuff,.3);
  assert.equal(g.towers[1].haste,TD.stats(7).aura);
- let poisoned=false,slowed=false,shredded=false,chain=false;
+ let poisoned=false,slowed=false,shredded=false,multi=false,shots=0;
  const observe=e=>{
-   if(e.kind==='shot'&&e.type===3&&!(e.x===5&&e.y===15))chain=true;
+   if(e.kind==='shot'&&e.type===3){
+     assert(e.x===5&&e.y===15);
+     if(++shots>1)multi=true;
+   }
  };
  for(let i=0;i<380;i++){
-  TD.step(g,1/60,observe);
+  shots=0;TD.step(g,1/60,observe);
   poisoned ||= g.enemies.some(e=>e.venom>0);
   slowed ||= g.enemies.some(e=>e.slow>0);
   shredded ||= g.enemies.some(e=>e.shred>0);
  }
- assert(poisoned&&slowed&&shredded&&chain);
+ assert(poisoned&&slowed&&shredded&&multi);
  const state=clone(g),a=[],b=[];advance(g,e=>a.push(e));advance(state,e=>b.push(e));
  assert.deepEqual(a,b);assert.deepEqual(g,state);
  assert.equal(g.kills,g.towers.reduce((s,t)=>s+t.kills,0));

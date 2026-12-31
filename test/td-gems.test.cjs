@@ -127,6 +127,29 @@ test('Undo all five, save, place elsewhere, pay to reroll and re-place without f
   assert.equal(saved.phase,'ready');routeTest(saved);
   assert(Gems.remove(saved,2,1));assert.equal(saved.rocks.length,3);routeTest(saved);
 });
+test('A first hand of five amethysts may be rerolled for free only on request',()=>{
+  const g=make(0,15803);placeAll(g);
+  assert.deepEqual(g.draft.map(t=>t.type),[4,4,4,4,4]);
+  const before=structuredClone(g);
+  assert.equal(Gems.rerollCost(g),0);
+  assert.deepEqual(g,before);
+  assert(Gems.reroll(g));assert.equal(g.cash,0);
+  assert.notEqual(g.seed,before.seed);
+  assert.equal(g.phase,'pick');
+  assert.deepEqual(g.draft.map(({x,y})=>[x,y]),before.draft.map(({x,y})=>[x,y]));
+  assert(g.draft.some(t=>t.type!==4));
+  assert.equal(Gems.rerollCost(g),26);
+  same(g,()=>Gems.reroll(g));routeTest(g);
+});
+test('Partial hands, mixed colours, other phases and later waves keep the normal reroll price',()=>{
+  const g=make(0,15803);placeAll(g);
+  for(const props of [{draft:g.draft.slice(0,4)},{draft:[...g.draft.slice(0,4),stone(5,0,0)]},
+    {phase:'build'},{phase:'ready'},{phase:'running'},{wave:1},{wave:40}]){
+    const state={...g,quality:3,...props};
+    assert.equal(Gems.rerollCost(state),38);
+    same(state,()=>Gems.reroll(state));
+  }
+});
 test('Positive prices through level five, quality applies only to future rolls',()=>{
   const g=make(0,0);
   assert.equal(g.quality,0);
@@ -165,22 +188,41 @@ test('Pairs use matching tiers, respect cap, and reject stale or altered options
   assert.equal(g.rocks.length,4);routeTest(g);
   same(g,()=>Gems.combine(g,a,offers[0]));
 });
-test('All 26 recipes accept each draft anchor with exact permanent ingredients',()=>{
-  assert.equal(Gems.recipes.length,26);
-  const signature=r=>r.needs.map((id,i)=>id+':'+r.grades[i]).sort().join(',');
-  assert.equal(new Set(Gems.recipes.map(signature)).size,Gems.recipes.length);
-  for(let type=8;type<21;type++)assert.deepEqual(Gems.recipes.filter(r=>r.type===type).map(r=>r.level),[3,5]);
+test('The thirteen grade III recipes match the specified catalogue order, output IDs and exact material grades',()=>{
+  const expected=[
+    [8,'S1 D1 T1'],[10,'O1 E1 Q1'],[13,'R2 R1 A1'],[9,'E3 O3 S2'],
+    [16,'E5 S4 T2'],[11,'E4 R3 A2'],[14,'S5 T4 R4'],[15,'R5 Q4 A3'],
+    [19,'T5 O2 S3'],[17,'A5 A4 D2'],[18,'D5 T3 D3'],[12,'O5 D4 Q3'],
+    [20,'Q5 O4 E2 Q2']
+  ];
+  assert.equal(Gems.recipes.length,expected.length);
+  expected.forEach(([type,formula],index)=>{
+    const codes=formula.split(' ');
+    assert.deepEqual(Gems.recipes[index],{
+      type,level:3,needs:codes.map(c=>'RSETADQO'.indexOf(c[0])),grades:codes.map(c=>Number(c[1]))
+    },'recipe '+index);
+  });
+});
+test('All recipes accept each draft anchor with exact permanent ingredients and reject wrong grades',()=>{
   for(const [index,{needs,grades,type,level}] of Gems.recipes.entries())for(const which of needs.keys()){
     const g=make();
     g.towers=needs.map((id,i)=>stone(7+i,0,id,grades[i]));
     const base=g.towers.splice(which,1)[0];base.x=3;
     placeAll(g);
-    g.draft=Array.from({length:5},(_,i)=>i===2?base:stone(i+1,0,0,5));
+    const filler=[0,1,2,3,4].find(t=>!needs.includes(t));
+    g.draft=Array.from({length:5},(_,i)=>i===2?base:stone(i+1,0,filler));
     const choices=Gems.options(g,base).filter(x=>x.recipeIndex===index);
     assert.equal(choices.length,1);
     assert.equal(choices[0].level,level);
     assert.equal(choices[0].parts.length,needs.length);
     assert.equal(new Set(choices[0].parts).size,needs.length);
+    same(g,()=>Gems.combine(g,base,{...choices[0],level:5}));
+    if(base.level>1){
+      base.level--;
+      assert(!Gems.options(g,base).some(x=>x.recipeIndex===index));
+      same(g,()=>Gems.combine(g,base,choices[0]));
+      base.level++;
+    }
     // A higher grade is not a substitute until explicitly cut down.
     base.level++;
     assert(!Gems.options(g,base).some(x=>x.recipeIndex===index));
@@ -192,25 +234,43 @@ test('All 26 recipes accept each draft anchor with exact permanent ingredients',
     assert.deepEqual(g.towers,[stone(3,0,type,level)]);routeTest(g);
   }
 });
-test('Each distinct physical set is selectable once, even with nonadjacent identical ingredients',()=>{
+test('Repeated colours require a different physical gem for each specified grade',()=>{
+  for(const index of [2,9,10,12]){
+    const {needs,grades}=Gems.recipes[index],g=make();
+    g.towers=needs.map((id,i)=>stone(7+i,0,id,grades[i]));
+    const anchor=g.towers.find(t=>t.type!==needs[0]);
+    const matches=()=>Gems.options(g,anchor).filter(o=>o.recipeIndex===index);
+    const [offer]=matches();
+    assert(offer);
+    const [a,b]=offer.parts.filter(t=>t.type===needs[0]);
+    assert.notEqual(a.level,b.level);
+    same(g,()=>Gems.combine(g,anchor,{...offer,parts:offer.parts.map(t=>t===b?a:t)}));
+    b.level=a.level;
+    assert.deepEqual(matches(),[]);
+    same(g,()=>Gems.combine(g,anchor,offer));
+    g.towers.splice(g.towers.indexOf(b),1);
+    assert.deepEqual(matches(),[]);
+    same(g,()=>Gems.combine(g,anchor,offer));
+  }
+});
+test('Surplus diamonds offer each physical combination once and only selected copies are consumed',()=>{
   const g=make();
-  const [a,b,c,d]=[0,1,2,3].map(i=>stone(i+1,0,5,3));
-  const ruby=stone(5,0,0,4),sapphire=stone(6,0,1,2);
-  g.towers=[a,b,c,d,ruby,sapphire];
-  const offers=t=>Gems.options(g,t).filter(o=>o.recipeIndex===23);
+  const [a,b,c,d,e]=[5,5,3,3,3].map((level,i)=>stone(i+1,0,5,level));
+  const topaz=stone(6,0,3,3);
+  g.towers=[a,b,c,d,e,topaz];
+  const offers=t=>Gems.options(g,t).filter(o=>o.recipeIndex===10);
   assert.equal(offers(a).length,3);
-  const all=offers(ruby);
+  const all=offers(topaz);
   assert.equal(all.length,6);
   assert.equal(new Set(all.map(o=>o.parts.map(t=>t.x).sort().join(','))).size,6);
   const wanted=all.find(o=>o.parts.includes(b)&&o.parts.includes(d));
-  same(g,()=>Gems.combine(g,ruby,{...wanted,parts:[ruby,b,b,sapphire]}));
   g.path=Route.find(g);
-  assert(Gems.combine(g,ruby,wanted));
-  assert.deepEqual(g.towers,[a,c,stone(5,0,18,5)]);routeTest(g);
+  assert(Gems.combine(g,topaz,wanted));
+  assert.deepEqual(g.towers,[a,c,e,stone(6,0,18,3)]);routeTest(g);
 });
 test('Permanent synthesis does not consume the pending pick, and all modifications freeze during combat',()=>{
   const g=make();
-  g.towers=[stone(8,0,3),stone(9,0,1),stone(10,0,0)];
+  g.towers=[stone(8,0,3),stone(9,0,1),stone(10,0,5)];
   placeAll(g);
   const draft=structuredClone(g.draft),anchor=g.towers[0];
   const offer=Gems.options(g,anchor).find(o=>o.parts.every(t=>g.towers.includes(t)));
@@ -223,19 +283,19 @@ test('Permanent synthesis does not consume the pending pick, and all modificatio
 });
 test('A retained anchor can spend the current pick and keeps its position, targeting and combined kills',()=>{
   const g=make();
-  g.towers=[stone(8,0,3),stone(9,0,1),stone(10,0,0)];
+  g.towers=[stone(8,0,3),stone(9,0,1),stone(10,0,5)];
   placeAll(g);
-  g.draft[2]=stone(3,0,0);
+  g.draft[2]=stone(3,0,5);
   const anchor=g.towers[0];anchor.target=2;anchor.kills=18;g.towers[1].kills=4;
   const options=Gems.options(g,anchor);
   assert(options[0].parts.every(t=>g.towers.includes(t)));
   const offer=options.find(o=>o.type===8&&o.parts.includes(g.draft[2]));
   assert(offer);
   same(g,()=>Gems.combine(g,anchor,{...offer,kind:'pair'}));
-  same(g,()=>Gems.combine(g,anchor,{...offer,recipeIndex:15}));
+  same(g,()=>Gems.combine(g,anchor,{...offer,recipeIndex:12}));
   same(g,()=>Gems.combine(g,anchor,{...offer,parts:[anchor,anchor,g.draft[2]]}));
   assert(Gems.combine(g,anchor,offer));
-  assert.deepEqual(g.towers,[stone(10,0,0),{...stone(8,0,8,3),kills:22,target:2}]);
+  assert.deepEqual(g.towers,[stone(10,0,5),{...stone(8,0,8,3),kills:22,target:2}]);
   assert.equal(g.rocks.length,6);assert.equal(g.phase,'ready');
   assert(!g.draws.length&&!g.draft.length);routeTest(g);
 });

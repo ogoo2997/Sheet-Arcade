@@ -3,7 +3,7 @@ function atlasTab(action,label,on){
  return btn(action,'',label,on?'on':'','aria-pressed="'+on+'"')
 }
 function recipeToolbar(){
- const rows=TD.types.slice(8).map((_,i)=>atlasTab('lab:recipe:'+(i+8),towerName(i+8),catalogType===i+8));
+ const rows=TD.recipes.map(({type})=>atlasTab('lab:recipe:'+type,towerName(type),catalogType===type));
  return '<div class="atlasTabs recipes">'+atlasTab('lab:gems','全部 '+TD.recipes.length,catalogType<0)+rows.join('')+
  (catalogType>=0?btn('lab:skill:'+catalogType,'',word('查規格','看技能'),'drill'):'')+'</div>'+
  (catalogType>=0&&catalogType<8?headline('材料用途　·　'+towerName(catalogType),'僅顯示使用此材料的複合配方'):'')
@@ -63,14 +63,16 @@ function skillPage(){
   const owned=g.towers.filter(t=>t.type===i);
   const evo=v.evolution;
   const links=owned.map(t=>btn((evo?'lab:evo:':'lab:locateGem:')+key(t.x,t.y),'',pos(t)+' '+rank(t.level)+(t.evolved?' ✓':''))).join('');
-  const details='<div class="skillBase"><b>'+jewel(i,24)+towerName(i)+'</b><div>'+word(descOf(i),v.skill)+'</div></div>'+
+  const spec=TD.recipes.find(r=>r.type===i);
+  const formula=isPlay()&&spec?'<small class="skillFormula">'+recipeCode(spec)+'</small>':'';
+  const details='<div class="skillBase"><b>'+jewel(i,24)+'<span>'+(isPlay()&&!spec?gemLetters[i]+'　':'')+towerName(i)+formula+'</span></b><div>'+word(descOf(i),v.skill)+'</div></div>'+
    (evo?'<div class="skillNext"><b>'+jewel(i,24,true)+word('進階 '+towerName(i),evo.name)+'</b><div>'+word('保留原等級與處理量，提升作業效果。',evo.desc)+'</div></div>':'');
   const recipe=btn('lab:recipe:'+i,'',evo?'查配方':'查用途','drill');
   return '<article class="skillItem"><div>'+details+'</div><div class="skillLinks">'+recipe+links+'</div></article>'
  });
- const note=word('進階加工需達 Ⅳ，費用 '+Forge.evolutionPrice+'。點格號查閱已保留的項目。','特殊寶石達 Ⅳ 階可花 '+Forge.evolutionPrice+' 金進化。凍結和暈眩都受抗緩影響，觸發後有 1.5 秒免疫。');
+ const note=word('進階加工需達 Ⅳ，費用 '+Forge.evolutionPrice+'。點格號查閱已保留的項目。','每組配方合出一座 Ⅲ 階塔。觸發機率採本作數值。金色列為進化技能，達 Ⅳ 階可花 '+Forge.evolutionPrice+' 金解鎖。');
  return '<div class="atlasTabs">'+(specific?btn('lab:skills','left',word('所有品種','全部技能')):'')+'<span>'+note+'</span></div>'+
- (specific?rows[skillType]:headline(word('基本品種','基礎寶石'),'8 種')+rows.slice(0,8).join('')+headline(word('複合品種','特殊寶石與進化'),(TD.types.length-8)+' 種')+rows.slice(8).join(''))
+ (specific?rows[skillType]:headline(word('基本品種','基礎寶石'),'8 種')+rows.slice(0,8).join('')+headline(word('複合品種','特殊寶石與進化'),(TD.types.length-8)+' 種')+TD.recipes.map(r=>rows[r.type]).join(''))
 }
 function routePage(){
  const info=Route.inspect(g),m=TD.maps[g.map];

@@ -26,11 +26,12 @@ function materialState(spec){
  const ready=canEdit()&&count===matches.length&&(g.phase==='pick'||(!plate&&matches.every(m=>!isDraft(m.matched))));
  return {matches,count,ready}
 }
-const formatPart=m=>towerName(m.type)+(m.level?' '+rank(m.level):'');
+const formatPart=m=>isPlay()&&m.level?gemCode(m):towerName(m.type)+(m.level?' '+rank(m.level):'');
 function materialChips(matches){
  return matches.map(m=>{
   const state=m.status==='match'?'齊':m.status==='high'?'可降':'缺';
-  return '<span class="cutChip '+m.status+'">'+jewel(m.type,15)+formatPart(m)+'<em>'+state+'</em></span>'
+  const label=towerName(m.type)+(m.level?' '+rank(m.level):'')+(m.matched?'　'+pos(m.matched):'');
+  return '<span class="cutChip '+m.status+'" title="'+label+'">'+jewel(m.type,15)+formatPart(m)+'<em>'+state+'</em></span>'
  }).join('')
 }
 function watchSummary(){
@@ -54,7 +55,7 @@ function specControls(spec,state){
 }
 function gemRecipeRow(spec){
  const state=materialState(spec),r=spec.recipe;
- return '<div class="cutRow '+(state.ready?'complete':'')+'"><div class="cutName">'+jewel(r.type,25)+'<div><b>'+spec.title+'</b><small>'+descOf(r.type)+'</small></div></div>'+
+ return '<div class="cutRow gemLine '+(state.ready?'complete':'')+'">'+btn('lab:skill:'+r.type,'',jewel(r.type,25)+'<span><b>'+spec.title+'</b><small>'+descOf(r.type)+'</small></span>','cutName gemJump','title="'+word('查品種','查技能')+'　'+towerName(r.type)+'"')+
  '<div class="cutParts">'+materialChips(state.matches)+'</div>'+specControls(spec,state)+'</div>'
 }
 function matchGroups(){
@@ -77,14 +78,12 @@ function gemsPage(){
  const variants=TD.recipes.map((_,i)=>craftSpec('r.'+i)).filter(v=>catalogType<0||(catalogType<8?v.recipe.needs.includes(catalogType):v.recipe.type===catalogType));
  const current=variants.filter(v=>materialState(v).ready);
  const group=(l,title)=>headline(title,l.length+' 組　·　品種與等級須完全相符')+l.map(gemRecipeRow).join('');
- return recipeToolbar()+'<p class="labHint">同種同級兩顆升一階，四顆升兩階，最高 Ⅵ。可混用本批與已保留的材料。只用已保留的材料合成，不占本批名額。</p>'+
- (catalogType<0?headline('同級合成',groups.length+' 組')+(rows||'<p class="cutEmpty">目前沒有可合併的同級材料。</p>'):'')+
- '<p class="cutGuide">材料等級過高時可手動降級。其他材料都齊了，按「調整等級」可直接選擇要降級的那一顆。<b>標記</b>後，材料進度會留在側欄。</p>'+
+ return recipeToolbar()+'<p class="labHint">'+word('所有複合品項皆從 Ⅲ 起算，可混用本批與已保留的材料。','配方均合出未升級的 Ⅲ 階塔。點塔名看技能，點材料代碼查用途，數字代表等級。')+'只用已保留的材料合成，不占本批名額。</p>'+
+ (catalogType<0&&groups.length?headline('同級合成',groups.length+' 組')+rows:'')+
+ (isPlay()?'<div class="gemKey">'+gemLetters.map((code,i)=>atlasTab('lab:recipe:'+i,'<b>'+code+'</b>'+towerName(i),catalogType===i)).join('')+'</div>':'')+
+ '<p class="cutGuide">同種同級兩顆升一階，四顆升兩階。多個同色材料要分別備齊。可手動降級，按「標記」在側欄追蹤材料。</p>'+
  (current.length?group(current,'已備齊的複合配方'):'')+
- [3,5].map(level=>{
-  const subset=variants.filter(v=>v.recipe.level===level&&!current.includes(v));
-  return subset.length?group(subset,'複合配方　'+rank(level)):''
- }).join('')+
+ (variants.length>current.length?group(variants.filter(v=>!current.includes(v)),word('複合配方','合成塔　·　未升級')):'')+
  headline(word('品種說明','基礎寶石'),'抽取 Ⅰ–Ⅴ　／　合成上限 Ⅵ')+
  (isPlay()?'<p class="cutGuide">'+arr(6,i=>rank(i+1)+' '+gradeNames[i+1]).join('　')+'</p>':'')+
  '<div class="basicIndex">'+TD.types.slice(0,8).map((t,i)=>'<div>'+jewel(i,22)+'<div><b>'+towerName(i)+(isPlay()?' · '+gemLetters[i]:'')+'</b><small>'+descOf(i)+'</small></div></div>').join('')+'</div>'
@@ -143,7 +142,7 @@ function optionsBox(filter='all',page=0){
   const s=Forge.slabs[o.slab],pulse=s&&Forge.pulse(o,waveView());
   const info=isSlate?slabEffect(s,o.rank)+'　·　'+pulse.damage+' / '+pulse.delay+' 秒':traitOf(o);
   const use=o.parts.some(isDraft);
-  const parts=o.parts.map(a=>'<span>'+jewel(a.type,16)+pos(a)+' '+tag(a)+(a===t?' · 留':isDraft(a)?' · 本批':' · 成品')+'</span>').join('');
+  const parts=o.parts.map(a=>'<span>'+jewel(a.type,16)+pos(a)+' '+(isPlay()&&a.type<8?gemCode(a)+' '+towerName(a.type):tag(a))+(a===t?' · 留':isDraft(a)?' · 本批':' · 成品')+'</span>').join('');
   return '<button class="offer" data-action="'+action+'"><span class="offername">'+(s?stamp(s):jewel(o.type,26))+'<span><b>'+label+'</b><small>'+info+'</small></span>'+chip(kind)+'</span><span class="parts">'+parts+'</span><span class="cutCommit">'+(use?'本批其他格位變為石牆':'僅消耗上列成品，保留本批名額')+'　·　確認製作 '+icon('right',13)+'</span></button>'
  }).join('');
  const pager=list.length>8?btn('cut:page:'+filter+':'+(page-1),'left','上一頁','',disabled(page===0))+btn('cut:page:'+filter+':'+(page+1),'right','下一頁','',disabled(offset+8>=list.length)):'';

@@ -6,14 +6,29 @@ const btn=(action,ic,label,cl='',attr='')=>'<button class="'+cl+'" data-action="
 const divider='<div class="divider"></div>';
 const STORE='dispatch.stones.wide.v2';
 function fresh(map,difficulty=1){return Object.assign(TD.create(map,difficulty),{records:[],income:0})}
+// The old catalogue indexed separate III/V recipes. A watch belongs to the
+// resulting species. Migrate undo and retry checkpoints alongside each sheet.
+function migrateWatch(z){
+ if(!z||typeof z!=='object')return;
+ if(/^r\.(0|[1-9]\d?)$/.test(z.watch)){
+  const id=Number(z.watch.slice(2));
+  const type=id<16?8+id%8:id<26?16+(id-16)%5:-1;
+  const entry=TD.recipes.findIndex(r=>r.type===type);
+  if(entry<0)delete z.watch;
+  else z.watch='r.'+entry
+ }
+}
 function loadBook(){
- const book={current:0,sheets:TD.maps.map((_,i)=>fresh(i)),best:[0,0,0],settings:{speed:1,style:0,flow:true}};
+ const book={recipeSet:1,current:0,sheets:TD.maps.map((_,i)=>fresh(i)),best:[0,0,0],settings:{speed:1,style:0,flow:true}};
  try{
    const v=JSON.parse(localStorage.getItem(STORE));
    if(v&&Array.isArray(v.sheets)){
     book.sheets.forEach((_,i)=>{
       const z=v.sheets[i];
-      if(z&&z.map===i&&Number.isInteger(z.wave)&&['lost','ready','running','win','build','pick'].includes(z.phase)&&Number.isFinite(z.cash)&&Array.isArray(z.records)&&Array.isArray(z.enemies)&&Array.isArray(z.towers)&&validSheet(z))book.sheets[i]=z
+      if(z&&z.map===i&&Number.isInteger(z.wave)&&['lost','ready','running','win','build','pick'].includes(z.phase)&&Number.isFinite(z.cash)&&Array.isArray(z.records)&&Array.isArray(z.enemies)&&Array.isArray(z.towers)&&validSheet(z)){
+        if(!v.recipeSet)[z,z.memo,z.prePick,z.retry].forEach(migrateWatch);
+        book.sheets[i]=z
+      }
     });
     if([0,1,2].includes(v.current))book.current=v.current;
     if(Array.isArray(v.best))book.best=book.sheets.map((_,i)=>Number(v.best[i])||0);

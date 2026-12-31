@@ -110,12 +110,13 @@ test('Runner resists both field and gem, strongest slow applies, armor shred nev
   const prior=e.dist;TD.step(g,.1);
   close(e.dist-prior,e.speed*.1*(1-e.reduction));
   for(const level of [2,4]){
-    const h=launch(26,[tower(6,level)],[breaker]);
+    const h=launch(26,[tower(20,level)],[breaker]);
+    h.combatSeed=1000; // First attack has no bonus, isolating the two armor reductions.
     TD.step(h,.1);
-    const armored=h.enemies[0],s=TD.stats(6,level);
+    const armored=h.enemies[0],s=TD.stats(20,level);
     const shred=Math.max(s.shred,Forge.slabs[3].values[2]);
     assert.equal(armored.type,2);
-    const factor=(1-armored.armor*(1-shred))*(1+s.shred*.24);
+    const factor=1-armored.armor*(1-shred);
     const pulse=Forge.pulse(breaker,26);
     assert.equal(armored.maxHp-armored.hp,Math.round(s.damage*factor)+Math.round(pulse.damage*factor));
   }
@@ -237,5 +238,25 @@ test('Thunder pulses hit ground and air with a bonus only on flight waves',()=>{
     assert.equal(e.air,n===18);
     const mult=e.air?1+Forge.slabs[5].values[0]:1;
     assert.equal(e.maxHp-e.hp,Math.round(power*(1-e.armor)*mult));
+  }
+});
+
+test('Ground balance preserves ongoing waves from older saves, flight HP and difficulty order',()=>{
+  for(const d of [0,1,2]){
+    for(const wave of [4,15,18,21,24,40,41]){
+      const g=TD.create(1,d,219);g.phase='ready';g.wave=wave-1;
+      const expected=TD.intel(g,wave).hp;
+      assert(TD.start(g));assert.equal(TD.intel(clone(g),wave).hp,expected);
+      const prior=clone(g);delete prior.groundCurve;
+      const older=TD.intel(prior,wave).hp;
+      if(d===0||TD.air(wave)||d===1&&wave<=20)assert.equal(older,expected);
+      else assert(older>expected);
+      assert.equal(TD.intel(prior,wave+1).hp,TD.intel(g,wave+1).hp);
+    }
+  }
+  const games=[0,1,2].map(d=>TD.create(1,d));
+  for(let n=1;n<=80;n++){
+    const [a,b,c]=games.map(g=>TD.intel(g,n).hp);
+    assert(a<b&&b<c,'wave '+n);
   }
 });

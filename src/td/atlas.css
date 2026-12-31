@@ -58,3 +58,23 @@ body:not([data-mode=num]) .tile.evolved{outline:1px solid #ca8b24;outline-offset
  .pairChoices button{gap:5px;font-size:12px;padding:8px}
  .pairChoices .stamp{display:none}
 }
+.gemKey{display:flex;align-items:stretch;gap:4px;flex-wrap:wrap}
+.gemKey button{display:flex;gap:4px;align-items:center;flex:1 auto;padding:5px;font-size:12px;color:#475950;background:#f4f7f5;border:1px solid #dee8e0;white-space:nowrap}
+.gemKey b{font:700 14px Consolas,monospace;color:#116440}
+.gemKey button:hover,.gemKey .on{background:#dff1e6;border-color:#409469}
+.gemJump{display:flex;justify-content:flex-start;padding:3px 2px;text-align:left;white-space:normal}
+.gemJump:hover b{text-decoration:underline}
+.gemJump small{display:block;margin-top:2px;color:#586a60}
+.gemLine .cutParts{gap:5px}
+.skillFormula{display:block;font:600 11px/1.5 Consolas,monospace;color:#537467;white-space:nowrap}
+.skillItem b .crystal{flex:none}
+.skillItem .skillBase,.skillItem .skillNext{grid-template-columns:minmax(160px,26%) 1fr}
+@media(min-width:761px){
+ .gemLine{grid-template-columns:28% 1fr auto;padding-block:6px}
+ .gemLine .cutChip{padding:4px;gap:3px}
+}
+@media(max-width:608px){
+ .skillItem .skillBase,.skillItem .skillNext{grid-template-columns:1fr}
+ .gemKey{display:grid;grid-template-columns:repeat(4,1fr)}
+ .gemKey button{padding:3px 1px;font-size:11px}
+}

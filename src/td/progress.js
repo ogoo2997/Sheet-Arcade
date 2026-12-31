@@ -16,7 +16,7 @@ function towerStats(t){
   const a=TD.effective(g,other);
   if(a.aura>haste&&(other.x-t.x)**2+(other.y-t.y)**2<=a.auraRange**2)haste=a.aura
  }
- return {...s,delay:s.delay/(1+haste)}
+ return {...s,speedBuff:haste,delay:s.delay/(1+haste)}
 }
 const slateCount=()=>g.rocks.filter(r=>r.slab!=null).length;
 function slabEffect(s,r){

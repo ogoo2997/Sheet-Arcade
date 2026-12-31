@@ -104,9 +104,14 @@ function rangePaint(){
  }
  const t=hover&&anyAt(hover.x,hover.y)||selection;
  if(t?.type==null&&t?.slab==null)return;
- const s=Forge.slabs[t.slab],r=s?s.ranges[t.rank-1]:TD.effective(g,t).range,col=s?s.color:tints[t.type];
+ const s=Forge.slabs[t.slab],stats=s?null:TD.effective(g,t),r=s?s.ranges[t.rank-1]:stats.range,col=s?s.color:tints[t.type];
  ctx.save();ctx.beginPath();ctx.ellipse(X(t.x),Y(t.y),r*cw,r*ch,0,0,Math.PI*2);
  ctx.fillStyle=col+'0e';ctx.fill();ctx.setLineDash([5,4]);ctx.strokeStyle=col+'a6';ctx.lineWidth=1.3;ctx.stroke();
+ if(isPlay()&&(stats?.aura||stats?.damageAura)){
+  const radius=stats.auraRange;
+  ctx.beginPath();ctx.ellipse(X(t.x),Y(t.y),radius*cw,radius*ch,0,0,Math.PI*2);
+  ctx.setLineDash([]);ctx.strokeStyle=col;ctx.fillStyle=col+'14';ctx.fill();ctx.stroke()
+ }
  ctx.restore()
 }
 

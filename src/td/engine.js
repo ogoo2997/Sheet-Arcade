@@ -2,96 +2,94 @@ const TD=(()=>{
   'use strict';
   const {W,H}=Route,WAVES=20,maps=Route.maps;
   const types=[
-    {name:'紅寶石',desc:'爆裂噴濺，中心傷害較高',skill:'爆裂波及周圍敵人，主目標額外受傷 15%。'},
-    {name:'藍寶石',desc:'降低目標移動速度',skill:'減速 38% 至 56%，持續 1.45 至 2.2 秒。抗緩可削弱效果。'},
-    {name:'翡翠',desc:'持續造成無視護甲的毒傷',skill:'中毒 2.4 秒，無視護甲並中止回血。同類毒傷取最高值。'},
-    {name:'黃玉',desc:'閃電向附近目標連鎖',skill:'最多命中 3 至 5 名敵人，向 4.5 格內接力，每跳保留 78% 傷害。'},
-    {name:'紫晶',desc:'長射程，對空傷害加倍',skill:'直接攻擊飛行敵人時造成 2 倍傷害。'},
-    {name:'鑽石',desc:'高速連射，蓄力暴擊',skill:'每第 5 次攻擊暴擊，造成 1.8 倍傷害。每波重計。'},
-    {name:'海藍寶石',desc:'削弱護甲並提高目標受傷量',skill:'削減 50% 至 83% 護甲，持續 2.5 秒。直接攻擊與石板脈衝另依破甲比例 × 24% 增傷。'},
-    {name:'蛋白石',desc:'攻擊並加快周圍其他寶石的攻速',skill:'附近其他寶石攻速提高 22% 至 42%，同類光環取最高值。'},
-    {name:'銀',desc:'範圍爆裂並減速',skill:'Ⅲ 至 Ⅵ 階的爆炸使範圍內敵人減速 45% 至 56%，持續 1.75 至 2.2 秒。',
+    {name:'紅寶石',desc:'噴濺擴散，中心傷害較高',skill:'波及落點附近的敵人，主目標額外受到 15% 傷害。'},
+    {name:'藍寶石',desc:'冰霜緩速',skill:'使單一目標減速 38% 至 56%，持續 1.45 至 2.2 秒。抗緩可削弱效果。'},
+    {name:'翡翠',desc:'毒傷與緩速',skill:'中毒並減速 18% 至 36%，持續 2.4 秒。毒傷無視護甲並阻止回血，同類毒傷取最高值。'},
+    {name:'黃玉',desc:'同時攻擊多個目標',skill:'同時攻擊射程內 2 至 4 名不同敵人，每兩階增加 1 個目標。每個目標都受全額傷害。'},
+    {name:'紫晶',desc:'只攻擊飛行敵人',skill:'遠距離對空攻擊，地面敵人不會觸發攻擊。'},
+    {name:'鑽石',desc:'只對地，機率暴擊',skill:'只攻擊地面敵人，每擊有 20% 機率造成 2.5 倍傷害。'},
+    {name:'海藍寶石',desc:'高速連射',skill:'每 0.2 秒攻擊一次，可攻擊地面與飛行敵人。'},
+    {name:'蛋白石',desc:'加快附近其他寶石的攻速',skill:'附近其他寶石攻速提高 22% 至 42%，同類光環取最高值。'},
+    {name:'銀',desc:'範圍噴濺與冰霜緩速',skill:'Ⅲ 至 Ⅵ 階使爆炸範圍內敵人減速 45% 至 56%，持續 1.75 至 2.2 秒。',
      evolution:{name:'凜冬銀',desc:'爆炸半徑 +0.6 格，每第 4 次攻擊凍結範圍內敵人 0.45 秒。'}},
-    {name:'玉',desc:'長程毒霧，使範圍內目標中毒減速',skill:'Ⅲ 至 Ⅵ 階減速 33% 至 44%，持續 1.75 至 2.2 秒。另施加 2.4 秒無視護甲並阻斷回血的毒傷。',
-     evolution:{name:'青霞玉',desc:'中毒延長至 3.2 秒。攻擊已中毒者時，直接傷害 +35%。'}},
-    {name:'孔雀石',desc:'同時向三個目標發射毒刺',skill:'每次最多命中 3 名敵人，副目標直接傷害為 80%，全體中毒 2.4 秒。',
-     evolution:{name:'千羽孔雀石',desc:'增加至 5 個目標，副目標也受到全額直接傷害。'}},
-    {name:'紅水晶',desc:'閃電連鎖，削弱護甲，對空增傷',skill:'Ⅲ 至 Ⅵ 階最多命中 5 至 6 名敵人，每跳 4.5 格內保留 78% 傷害。對空 1.7 倍，削減 73% 至 93% 護甲 2.5 秒。',
-     evolution:{name:'緋雷水晶',desc:'額外連鎖 2 次，每跳保留 90% 傷害。'}},
-    {name:'黑色貓眼石',desc:'高速防空與強效攻速光環',skill:'對空 2 倍。Ⅲ 至 Ⅵ 階使附近其他寶石攻速提高 46% 至 58%。',
-     evolution:{name:'夜巡貓眼石',desc:'對空提高至 2.7 倍，光環半徑再延伸 1.5 格。'}},
-    {name:'星彩紅寶石',desc:'穿甲重擊與範圍爆破',skill:'主目標與爆炸範圍內所有敵人受到無視護甲的傷害。',
+    {name:'玉',desc:'單體毒傷與緩速',skill:'Ⅲ 至 Ⅵ 階使單一目標中毒並減速 33% 至 44%，持續 2.4 秒。毒傷無視護甲並阻斷回血。',
+     evolution:{name:'青霞玉',desc:'中毒與減速延長至 3.2 秒。攻擊已中毒者時，直接傷害 +35%。'}},
+    {name:'孔雀石',desc:'同時攻擊三個目標',skill:'每次最多命中射程內 3 名不同敵人，均造成全額傷害。',
+     evolution:{name:'千羽孔雀石',desc:'保留三重射擊，射程 +1 格，攻速提高 25%。'}},
+    {name:'紅水晶',desc:'遠距離對空，削弱護甲',skill:'只攻擊飛行敵人。Ⅲ 至 Ⅵ 階使目標護甲降低 73% 至 93%，持續 2.5 秒。',
+     evolution:{name:'紅水晶・雙翼',desc:'可同時攻擊 2 名飛行敵人並削甲，射程 +1.5 格。'}},
+    {name:'黑色貓眼石',desc:'傷害加成光環',skill:'附近其他寶石的直接攻擊、毒傷與火傷提高 30%。相同光環不疊加。',
+     evolution:{name:'夜巡貓眼石',desc:'傷害光環半徑 +2 格，自身攻速提高 30%。'}},
+    {name:'星彩紅寶石',desc:'範圍攻擊',skill:'以目標為中心爆破，範圍內每名敵人都受到全額傷害。',
      evolution:{name:'落日星核',desc:'爆炸半徑 +0.5 格，對生命不高於 40% 的敵人增傷 55%。'}},
-    {name:'黃彩藍寶石',desc:'破甲、群體減速與攻速光環',skill:'Ⅲ 至 Ⅵ 階範圍減速 47% 至 58%，持續 1.75 至 2.2 秒。削減 83% 至 100% 護甲 2.5 秒，附近其他寶石攻速提高 32% 至 44%。',
-     evolution:{name:'極光藍寶石',desc:'命中後附加 10% 易傷標記，持續 2 秒，強化後續直接攻擊和石板脈衝。'}},
-    {name:'雞血石',desc:'腐蝕爆裂、持續毒傷與攻速光環',skill:'範圍中毒 2.4 秒。Ⅲ 至 Ⅵ 階使附近其他寶石攻速提高 34% 至 46%。',
-     evolution:{name:'赤焰血石',desc:'額外灼燒 2 秒，每秒造成攻擊力 35% 的穿甲傷害，可與中毒並存。'}},
-    {name:'墨晶',desc:'震盪波定期暈眩敵群',skill:'每第 4 次攻擊使範圍內敵人暈眩 0.7 秒。抗緩縮短暈眩，觸發後 1.5 秒免疫。',
-     evolution:{name:'玄冰墨晶',desc:'改為每第 3 次暈眩 0.9 秒，對移速已降低的目標增傷 25%。'}},
-    {name:'琥珀',desc:'留下易傷標記',skill:'命中後 2.5 秒內，後續直接攻擊與石板脈衝增傷 16%。標記取最高值。',
-     evolution:{name:'金珀之心',desc:'每次標記最多 2 名敵人並造成全額傷害，易傷提升至 22%。'}},
-    {name:'緋鑽',desc:'精準連擊，每三擊暴擊',skill:'每第 3 次攻擊造成 2.4 倍傷害。每波重計。',
-     evolution:{name:'流星緋鑽',desc:'暴擊提高至 3.2 倍，所有攻擊無視護甲。'}},
-    {name:'月長石',desc:'破盾光波，對護盾增傷',skill:'範圍攻擊對護盾造成 2.5 倍傷害，溢出部分按原傷害結算。',
-     evolution:{name:'月輪長石',desc:'對護盾提高至 3.5 倍傷害，爆炸半徑再增加 0.6 格。'}},
-    {name:'碧璽',desc:'穿甲連射，擊殺後轉移目標',skill:'每次射出 2 發穿甲彈，前一發擊殺後會重新鎖定射程內的敵人。',
-     evolution:{name:'流光碧璽',desc:'每次連射增加至 3 發，第三發也能轉移目標。'}}
+    {name:'黃彩藍寶石',desc:'大範圍緩速噴濺',skill:'Ⅲ 至 Ⅵ 階使噴濺範圍內敵人減速 47% 至 58%，持續 1.75 至 2.2 秒。',
+     evolution:{name:'極光藍寶石',desc:'噴濺半徑 +1 格，減速延長 0.8 秒。'}},
+    {name:'雞血石',desc:'噴濺與持續火傷',skill:'噴濺範圍內敵人灼燒 2 秒，每秒受到攻擊力 70% 的穿甲火傷。火傷取最高值，可與毒傷並存。',
+     evolution:{name:'赤焰血石',desc:'灼燒延長至 3 秒，每秒火傷提高至攻擊力的 110%。'}},
+    {name:'黑暗翡翠',desc:'機率震暈單一目標',skill:'每次攻擊有 25% 機率震暈目標 0.9 秒。抗緩縮短暈眩，觸發後 1.5 秒內免疫。',
+     evolution:{name:'黑暗翡翠・震擊',desc:'震暈機率提高至 35%，持續 1.2 秒。'}},
+    {name:'金',desc:'單體削甲與機率暴擊',skill:'Ⅲ 至 Ⅵ 階使單一目標護甲降低 68% 至 88%，持續 2.5 秒。每擊有 20% 機率造成 3 倍傷害。',
+     evolution:{name:'金・破甲重擊',desc:'暴擊機率提高至 30%，暴擊造成 3.5 倍傷害。'}},
+    {name:'粉紅鑽石',desc:'只對地，機率八倍暴擊',skill:'只攻擊地面敵人，每擊有 15% 機率造成 8 倍傷害。',
+     evolution:{name:'粉紅鑽石・星隕',desc:'八倍暴擊的觸發機率提高至 22%。'}},
+    {name:'鈾238',desc:'緩速與範圍傷害',skill:'Ⅲ 至 Ⅵ 階對範圍內敵人造成傷害，並使其減速 34% 至 45%，持續 1.75 至 2.2 秒。',
+     evolution:{name:'鈾238・衰變',desc:'作用半徑 +0.8 格，對已減速的敵人增傷 30%。'}},
+    {name:'帕拉依巴碧璽',desc:'地面削甲，對空對地皆可追加傷害',skill:'Ⅲ 至 Ⅵ 階削減地面目標 78% 至 98% 護甲 2.5 秒。攻擊任何敵人都有 25% 機率追加 100% 傷害。',
+     evolution:{name:'帕拉依巴碧璽・裂光',desc:'追加傷害機率提高至 35%，觸發時追加 200% 傷害。'}}
   ];
-  // Attack, radius and period. Secondary effects resolve on impact.
+  // Damage, range coefficient, attack interval, effects. Special towers start
+  // at grade III, so the rarer recipes have higher base output or reach.
   const raw=[
     [12,3.05,.66,{splash:1.18}],
     [10,3.4,.48,{slow:.38}],
-    [9,3.45,.54,{poison:8}],
-    [9,3.25,.55,{chain:3}],
-    [14,4.25,.64,{antiair:2}],
-    [7,3.1,.24,{}],
-    [14,3.45,.68,{shred:.5}],
+    [9,3.45,.54,{poison:8,slow:.18}],
+    [9,3.25,.55,{multi:2}],
+    [32,4.7,.5,{airOnly:true}],
+    [11,3.1,.31,{groundOnly:true,critChance:.2,crit:2.5}],
+    [6,3.45,.2,{}],
     [11,3.25,.49,{aura:.22}],
     [23,3.45,.56,{splash:1.45,slow:.38}],
-    [19,4.2,.65,{splash:1.15,poison:14,slow:.26}],
-    [14,3.5,.39,{multi:3,poison:9}],
-    [18,3.7,.48,{chain:4,shred:.6,antiair:1.7}],
-    [13,4.5,.25,{antiair:2,aura:.38}],
-    [29,3.4,.61,{splash:1.32,pierce:true}],
-    [19,3.75,.57,{splash:1.1,slow:.4,shred:.7,aura:.24}],
-    [22,3.65,.66,{splash:1.36,poison:14,aura:.26}],
-    [21,3.4,.59,{splash:1.32}],
-    [22,4,.38,{}],
-    [17,3.45,.29,{}],
-    [24,4,.52,{splash:1.1}],
-    [15,3.7,.45,{pierce:true}]
+    [25,4.2,.48,{poison:22,slow:.26}],
+    [17,3.5,.4,{multi:3}],
+    [46,5.8,.34,{airOnly:true,shred:.6}],
+    [25,4.5,.32,{damageAura:.3}],
+    [32,3.4,.55,{splash:1.5}],
+    [30,4.1,.4,{splash:1.55,slow:.4}],
+    [32,3.85,.5,{splash:1.5,burn:.7,burnTime:2}],
+    [32,4.25,.3,{stunChance:.25,stun:.9}],
+    [33,4.1,.29,{shred:.55,critChance:.2,crit:3}],
+    [24,3.75,.26,{groundOnly:true,critChance:.15,crit:8}],
+    [36,4.1,.43,{splash:1.9,slow:.27}],
+    [30,4.2,.24,{shred:.65,groundShred:true,procChance:.25,procBonus:1}]
   ];
-  // On a 37×31 grid, base ranges span 5–8 cells. Area effects scale with the greater spacing of moving targets.
   const r=v=>Math.round(v*100)/100;
-  const levels=raw.map(([power,radius,period,fx])=>[1,1.75,3.05,5.35,9.4,16.5].map((factor,k)=>{
-    return Object.freeze({
-      damage:Math.round(power*factor),range:r(radius*1.7+.32*k),delay:period,
-      splash:fx.splash?r(fx.splash*2.1+.165*k):0,slow:fx.slow?r(fx.slow+.035*k):0,
-      duration:fx.slow?r(1.45+.15*k):0,poison:Math.round((fx.poison||0)*factor),poisonTime:2.4,
-      chain:fx.chain?fx.chain+Math.floor(k/2):0,multi:fx.multi||1,shred:fx.shred?Math.min(1,r(fx.shred+.065*k)):0,
-      aura:fx.aura?r(fx.aura+.04*k):0,auraRange:fx.aura?r(5.5+.34*k):0,
-      antiair:fx.antiair||1,pierce:!!fx.pierce
-    })
-  }));
-  // An upgrade can change targeting or add an effect without a grade increase.
-  // Keep the base and evolved stat blocks immutable across battles and previews.
+  const levels=raw.map(([power,radius,period,fx],type)=>[1,1.75,3.05,5.35,9.4,16.5].map((factor,k)=>({
+    damage:Math.round(power*factor),range:r(radius*1.7+.32*k),delay:period,
+    airOnly:!!fx.airOnly,groundOnly:!!fx.groundOnly,groundShred:!!fx.groundShred,
+    splash:fx.splash?r(fx.splash*2.1+.165*k):0,slow:fx.slow?r(fx.slow+.035*k):0,
+    duration:fx.poison?2.4:fx.slow?r(1.45+.15*k):0,poison:Math.round((fx.poison||0)*factor),poisonTime:2.4,
+    multi:type===3?2+Math.floor(k/2):fx.multi||1,shred:fx.shred?Math.min(1,r(fx.shred+.065*k)):0,
+    aura:fx.aura?r(fx.aura+.04*k):0,damageAura:fx.damageAura||0,auraRange:fx.aura||fx.damageAura?r(5.5+.34*k):0,
+    critChance:fx.critChance||0,crit:fx.crit||1,stunChance:fx.stunChance||0,stun:fx.stun||0,
+    procChance:fx.procChance||0,procBonus:fx.procBonus||0,burn:fx.burn||0,burnTime:fx.burnTime||0
+  })));
   function specialize(type,s,evolved){
+    if(type===0)return {...s,centerBonus:.15};
+    if(!evolved)return s;
     switch(type){
-      case 0: return {...s,centerBonus:.15};
-      case 5: return {...s,critEvery:5,crit:1.8};
-      case 8: return evolved?{...s,splash:r(s.splash+.6),stunEvery:4,stun:.45}:s;
-      case 9: return evolved?{...s,poisonTime:3.2,venomBonus:.35}:s;
-      case 10: return evolved?{...s,multi:5,secondary:1}:s;
-      case 11: return evolved?{...s,chain:s.chain+2,chainPower:.9}:s;
-      case 12: return evolved?{...s,antiair:2.7,auraRange:r(s.auraRange+1.5)}:s;
-      case 13: return evolved?{...s,splash:r(s.splash+.5),execute:.55}:s;
-      case 14: return evolved?{...s,mark:.10,markDuration:2}:s;
-      case 15: return evolved?{...s,burn:.35}:s;
-      case 16: return evolved?{...s,stunEvery:3,stun:.9,chillBonus:.25}:{...s,stunEvery:4,stun:.7};
-      case 17: return {...s,mark:evolved?.22:.16,markDuration:2.5,multi:evolved?2:1,secondary:1};
-      case 18: return {...s,critEvery:3,crit:evolved?3.2:2.4,pierce:evolved};
-      case 19: return {...s,vsShield:evolved?2.5:1.5,splash:r(s.splash+(evolved?.6:0))};
-      case 20: return {...s,burst:evolved?3:2};
+      case 8: return {...s,splash:r(s.splash+.6),stunEvery:4,stun:.45};
+      case 9: return {...s,poisonTime:3.2,duration:3.2,venomBonus:.35};
+      case 10: return {...s,range:r(s.range+1),delay:s.delay/1.25};
+      case 11: return {...s,multi:2,range:r(s.range+1.5)};
+      case 12: return {...s,auraRange:r(s.auraRange+2),delay:s.delay/1.3};
+      case 13: return {...s,splash:r(s.splash+.5),execute:.55};
+      case 14: return {...s,splash:r(s.splash+1),duration:r(s.duration+.8)};
+      case 15: return {...s,burn:1.1,burnTime:3};
+      case 16: return {...s,stunChance:.35,stun:1.2};
+      case 17: return {...s,critChance:.3,crit:3.5};
+      case 18: return {...s,critChance:.22};
+      case 19: return {...s,splash:r(s.splash+.8),chillBonus:.3};
+      case 20: return {...s,procChance:.35,procBonus:2};
       default: return s;
     }
   }
@@ -100,7 +98,15 @@ const TD=(()=>{
   const forge=typeof Forge!=='undefined'?Forge:null;
   function effective(g,t){
     const base=stats(t.type,t.level,t.evolved);
-    return forge?forge.stats(g,t,base):base
+    const s=forge?forge.stats(g,t,base):base;
+    let powerBuff=0;
+    // Ignore the same cell even when the preview is a copy of the tower.
+    for(const ally of g.towers){
+      if(ally.type!==12||(ally.x===t.x&&ally.y===t.y))continue;
+      const a=stats(ally.type,ally.level,ally.evolved);
+      if(distance(ally,t)<=a.auraRange**2)powerBuff=Math.max(powerBuff,a.damageAura)
+    }
+    return {...s,powerBuff,damage:Math.round(s.damage*(1+powerBuff)),poison:Math.round(s.poison*(1+powerBuff))}
   }
   // Cells per second, with regular traffic crossing the three open routes in 31–40 s.
   const units=[
@@ -218,11 +224,14 @@ const TD=(()=>{
     const slots=Number.isInteger(g.total)&&g.total>0&&g.total<=256?g.total:pattern.length;
     const order=legacy?pattern.slice(0,slots).padEnd(slots,'0'):current?g.order:pattern;
     const flying=air(n),d=g.difficulty;
-    const ramp=(Math.min(WAVES,n)-1)/(WAVES-1)*[.4,1.8,2.55][d];
-    // High load carries a larger campaign multiplier into the veteran chapter.
-    // Raise standard more steeply to keep upgraded towers challenged after wave 20.
+    // Keep the current flight curve and finish any pre-update wave at the
+    // original health scale, even when not all its enemies have spawned yet.
+    const prior=flying||legacy||(current&&g.groundCurve!==1);
+    const initial=(prior?[.74,1,1.25]:[.74,1,1.23])[d];
+    const ramp=(Math.min(WAVES,n)-1)/(WAVES-1)*(prior?[.4,1.8,2.55]:[.4,1.8,2.35])[d];
     const veteranSteps=legacy?0:Math.max(0,Math.min(n-20,20));
-    const scale=[.74,1,1.25][d]*(1+ramp*(flying ? .53 : 1))*[1,1.033,1.016][d]**veteranSteps;
+    const growth=(prior?[1,1.033,1.016]:[1,1.028,1.009])[d];
+    const scale=initial*(1+ramp*(flying ? .53 : 1))*growth**veteranSteps;
     const pressure=legacy?0:Math.max(0,Math.min(n-4,60))/36*[.5,1,1.35][d];
     const boss=n%5===0?bosses[n<=40?n/5-1:4+(n/5-1)%4]:null;
     const info={n,air:flying,interval,count:order.length,hp:0,totalBounty:0,leak:0,
@@ -261,6 +270,7 @@ const TD=(()=>{
       towers:[],rocks:[],draft:[],enemies:[],spawned:0,total:0,roundKills:0,roundLeaks:0,
       bonus:0,endless:false,clock:0,next:0,uid:0,path:maps[map].path.map(a=>a.slice())};
     Gems.init(g,seed);
+    g.combatSeed=(g.seed^0x9e3779b9)>>>0;
     if(forge)forge.init(g);
     return g
   }
@@ -270,6 +280,7 @@ const TD=(()=>{
   const battles=new WeakMap();
   function prepare(g,plan=roster(g,g.wave)){
     if(forge&&!g.research)forge.init(g);
+    g.combatSeed??=(g.seed^0x9e3779b9^g.wave)>>>0;
     const {order,info}=plan;
     const specs=[],attacks=g.towers.map(t=>effective(g,t));
     // Rebuild aura coverage on load too. Older towers have no charge counter.
@@ -298,7 +309,7 @@ const TD=(()=>{
     const plan=roster(g,g.wave+1);
     g.wave++;g.endless=g.wave>WAVES;g.phase='running';
     g.spawned=g.clock=g.next=g.roundKills=g.roundLeaks=g.bonus=0;
-    g.order=plan.order;
+    g.order=plan.order;g.groundCurve=1;
     const {pulses}=prepare(g,plan);
     for(const {rock} of pulses)rock.cooldown=0;
     for(const t of g.towers)t.cooldown=t.shots=0;
@@ -320,10 +331,11 @@ const TD=(()=>{
       poison:0,venom:0,source:-1,breakTime:0,shred:0,air:air(g.wave)},spec))
   }
   const health=e=>e.hp+e.shield;
+  const eligible=(s,e)=>e.air?!s.groundOnly:!s.airOnly;
   function choose(t,enemies,stat,skip){
     let c=null;
     for(const e of enemies){
-      if(e.hp<=0||distance(t,e)>stat.range**2||(skip&&skip.includes(e)))continue;
+      if(e.hp<=0||!eligible(stat,e)||distance(t,e)>stat.range**2||(skip&&skip.includes(e)))continue;
       if(!c||(t.target===1?health(e)>health(c)||(health(e)===health(c)&&e.dist>c.dist):t.target===2?e.dist<c.dist:e.dist>c.dist))c=e
     }
     return c
@@ -340,20 +352,17 @@ const TD=(()=>{
   // Extra shield damage affects only the fraction of the shot used to break it.
   const shielded=(amount,shield,bonus)=>bonus&&shield>0?amount+bonus*Math.min(amount,shield/(1+bonus)):amount;
   function hit(g,t,i,e,s,power,emit){
-    if(s.shred&&s.shred>=e.shred){e.shred=s.shred;e.breakTime=2.5}
+    if(s.shred&&s.shred>=e.shred&&(!s.groundShred||!e.air)){e.shred=s.shred;e.breakTime=2.5}
     const shred=Math.max(e.shred,e.fieldShred);
-    const armor=s.pierce?0:e.armor*(1-shred);
-    // A field only strips armor. A gem also amplifies damage taken by the target.
+    const armor=e.armor*(1-shred);
     if(s.venomBonus&&e.poison>0)power*=1+s.venomBonus;
     if(s.execute&&e.hp<=.4*e.maxHp)power*=1+s.execute;
     if(s.chillBonus&&(e.reduction>0||e.fieldSlow>0))power*=1+s.chillBonus;
-    const amount=Math.max(1,Math.round(s.damage*power*(1-armor)*(1+e.shred*.24)*(e.air?s.antiair:1)*(1+(e.mark||0))));
-    if(damage(g,t,e,shielded(amount,e.shield,s.vsShield),emit))return;
-    if(s.mark&&s.mark>=(e.mark||0)){
-      e.mark=s.mark;e.markTime=s.markDuration
-    }
+    // A mark from a legacy save retains its last few seconds of effect.
+    const amount=Math.max(1,Math.round(s.damage*power*(1-armor)*(1+(e.mark||0))));
+    if(damage(g,t,e,amount,emit))return;
     if(s.burn&&s.damage*s.burn>=(e.fire||0)){
-      e.burn=2;e.fire=s.damage*s.burn;e.fireSource=i
+      e.burn=s.burnTime;e.fire=s.damage*s.burn;e.fireSource=i
     }
     if(s.slow){
       const slow=s.slow*(1-e.resist);
@@ -363,53 +372,48 @@ const TD=(()=>{
       e.poison=s.poisonTime;e.venom=s.poison;e.source=i
     }
   }
+  // One stream for combat, entirely separate from the gem draw sequence.
+  // No valid target means no attack and therefore no roll.
+  function chance(g,probability){
+    if(!probability)return false;
+    g.combatSeed=(Math.imul(g.combatSeed,1664525)+1013904223)>>>0;
+    return g.combatSeed<probability*4294967296
+  }
   function volley(g,t,i,c,s,emit){
-    const shot=(a,b)=>emit({kind:'shot',type:t.type,x:a.x,y:a.y,tx:b.x,ty:b.y,radius:s.splash});
-    // Deterministic charge counters belong to the tower, not the draft RNG.
+    const shot=b=>emit({kind:'shot',type:t.type,x:t.x,y:t.y,tx:b.x,ty:b.y,radius:s.splash});
+    const skill=(e,value)=>emit({kind:'skill',type:t.type,x:e.x,y:e.y,value});
     t.shots++;
-    const crit=s.critEvery&&t.shots%s.critEvery===0;
-    const stun=s.stunEvery&&t.shots%s.stunEvery===0;
-    if(crit)emit({kind:'skill',type:t.type,x:c.x,y:c.y,value:'暴擊'});
-    shot(t,c);
+    const crit=chance(g,s.critChance),bonus=chance(g,s.procChance);
+    const stun=s.stunEvery?t.shots%s.stunEvery===0:chance(g,s.stunChance);
+    if(crit||bonus)skill(c,crit?'暴擊':'追加');
+    let affected=null;
+    function impact(e,power){
+      hit(g,t,i,e,s,power,emit);
+      if(stun&&e.hp>0&&!e.stunLock&&e.resist<1){
+        e.stun=s.stun*(1-e.resist);
+        e.stunLock=1.5;
+        if(!affected||e===c)affected=e
+      }
+    }
+    shot(c);
     if(s.splash){
-      let affected=null;
       for(const e of g.enemies){
-        if(e.hp<=0||distance(c,e)>s.splash**2)continue;
-        hit(g,t,i,e,s,e===c?1+(s.centerBonus||0):1,emit);
-        if(stun&&e.hp>0&&!e.stunLock&&e.resist<1){
-          e.stun=s.stun*(1-e.resist);
-          e.stunLock=1.5;
-          if(!affected||e===c)affected=e
+        if(e.hp<=0||!eligible(s,e)||distance(c,e)>s.splash**2)continue;
+        impact(e,e===c?1+(s.centerBonus||0):1)
+      }
+    }else{
+      impact(c,crit?s.crit:bonus?1+s.procBonus:1);
+      if(s.multi>1){
+        // Every projectile starts at the tower and respects its own range.
+        const seen=[c];
+        while(seen.length<s.multi){
+          const next=choose(t,g.enemies,s,seen);
+          if(!next)break;
+          shot(next);impact(next,1);seen.push(next)
         }
       }
-      if(affected)emit({kind:'skill',type:t.type,x:affected.x,y:affected.y,value:t.type===8?'凍結':'震盪'});
-      return
     }
-    hit(g,t,i,c,s,crit?s.crit:1,emit);
-    if(s.burst){
-      for(let n=1;n<s.burst;n++){
-        if(c.hp<=0)c=choose(t,g.enemies,s);
-        if(!c)break;
-        shot(t,c);hit(g,t,i,c,s,1,emit)
-      }
-      return
-    }
-    if(!s.chain&&s.multi===1)return;
-    const seen=[c];
-    while(seen.length<(s.chain||s.multi)){
-      let next=null;
-      if(s.chain){
-        let nearest=4.5**2;
-        for(const e of g.enemies){
-          if(e.hp<=0||seen.includes(e))continue;
-          const d=distance(c,e);if(d<=nearest){nearest=d;next=e}
-        }
-      }else next=choose(t,g.enemies,s,seen);
-      if(!next)break;
-      shot(s.chain?c:t,next);
-      hit(g,t,i,next,s,s.chain ? (s.chainPower||.78)**seen.length : s.secondary||.8,emit);
-      seen.push(next);c=next
-    }
+    if(affected)skill(affected,t.type===8?'凍結':'震暈')
   }
   // Slates release one radial hit when a target enters, then wait for their
   // own cooldown. An unused charge never accumulates extra hits.
@@ -426,7 +430,7 @@ const TD=(()=>{
       }
       const armor=e.armor*(1-Math.max(e.shred,e.fieldShred));
       const air=e.air?1+vsAir:1;
-      const amount=Math.max(1,Math.round(s.damage*air*(1-armor)*(1+e.shred*.24)*(1+(e.mark||0))));
+      const amount=Math.max(1,Math.round(s.damage*air*(1-armor)*(1+(e.mark||0))));
       if(suppress)e.suppressed=Math.max(e.suppressed||0,suppress);
       damage(g,rock,e,shielded(amount,e.shield,vsShield),emit)
     }
