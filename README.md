@@ -1,6 +1,8 @@
 # Sheet Arcade
 
-五款遊戲共用一份試算表介面。在 GitHub 開啟 [index.html](index.html)，按 **Download raw file** 下載檔案，再用桌面瀏覽器直接開啟即可離線遊玩。從「庫存總覽」下方的工作表切換遊戲，無須安裝 Excel 或啟動伺服器。
+## [下載五合一離線版](https://github.com/ogoo2997/Sheet-Arcade/raw/refs/heads/main/index.html)
+
+下載後用瀏覽器開啟檔案，從「庫存總覽」下方的工作表切換遊戲。按 **F8** 顯示遊戲名稱與棋盤，按 **Esc** 返回總覽。
 
 | 工作表 | 遊戲 | 操作 |
 | --- | --- | --- |
