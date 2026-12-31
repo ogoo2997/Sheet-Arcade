@@ -4,13 +4,14 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 
 // Exercise the real refresh → cleanGoals → save cycle. Stub only browser UI.
-const source=['path','gems','forge','engine','icons','app','panels','progress','craft']
+const source=['path','gems','forge','engine','icons','app','panels','progress','craft','atlas']
   .map(file=>readFileSync(join(__dirname,'..','src','td',file+'.js'),'utf8')).join('\n');
 const boot=Function('document','localStorage',source+`
   const noop=()=>{},syncZoom=noop,renderGrid=noop,formula=noop,resizeBoard=noop,paint=noop,resetView=noop;
   chromeUI=renderSide=meters=toast=openLab=noop;
   refresh(false);
   return {TD,Forge,project,cleanGoals,goalSummary,goalsPage,towerKey,refresh,save,undo,switchMap,
+    filterBy:type=>labAction(['recipe',type]),skillPage,gemsPage,slabPage,fusionPage,routePage,trimChoices,trim:(id,key,grade)=>cutAction('trim',id,key,grade),
     craftSpec,materialState,watchSummary,offerList,matchGroups,towerPage,
     gemTitle,slabTitle,mode:value=>{style=value},
     watch:id=>cutAction('watch',id),lower:t=>{selection=t;cutAction('lower')},
@@ -262,4 +263,81 @@ test('Same-grade groups track eligible pairs and quads, with full-grade and part
   assert(TD.undo(g));
   assert.equal(app.matchGroups()[0][1].length,3);
   assert.deepEqual(app.offerList(draft[3],'p.3.4'),[]);
+});
+
+test('An exact S2 is protected when the same formula also needs an S1',()=>{
+  const app=game(),{g}=app,spec=app.craftSpec('r.16');
+  const keep=gem(1,1,2),spare=gem(3,1,4);
+  g.towers.push(keep,gem(2,6,1));
+  const status=()=>app.materialState(spec).matches.map(m=>m.status);
+  assert.deepEqual(status(),['missing','match','match']);
+  assert.deepEqual(app.trimChoices(spec),[]);
+  g.towers.push(spare);
+  assert.deepEqual(status(),['high','match','match']);
+  assert.deepEqual(app.trimChoices(spec),[{t:spare,level:1}]);
+  app.trim(spec.id,1,1);assert.equal(keep.level,2);
+  app.trim(spec.id,3,2);assert.equal(spare.level,4);
+  app.trim(spec.id,3,1);assert.equal(spare.level,1);
+  assert.equal(app.materialState(spec).ready,true);
+  assert.equal(app.offerList(keep,spec.id).length,1);
+  app.undo();assert.equal(app.g.towers[2].level,4);
+});
+
+test('The catalogue counts distinct spare diamonds and permits either grade when both slots are high',()=>{
+  const app=game(),{g}=app;
+  g.towers.push(gem(1,5),gem(2,0));
+  const spec=app.craftSpec('r.18');
+  assert.equal(app.materialState(spec).ready,false);
+  g.towers.push(gem(3,5,3));
+  assert.equal(app.trimChoices(spec).length,1);
+  app.trim(spec.id,3,1);assert.equal(app.materialState(spec).ready,true);
+  g.towers=[gem(1,1,3),gem(2,1,4),gem(3,6,1)];
+  const t=app.craftSpec('r.16');
+  assert.deepEqual(app.trimChoices(t).map(o=>[o.t.x,o.level]),[[1,1],[2,1],[1,2],[2,2]]);
+  app.trim(t.id,1,2);
+  assert.deepEqual(app.trimChoices(t).map(o=>[o.t.x,o.level]),[[2,1]]);
+});
+
+test('Evolution replaces a tier goal at the same cell and survives reload, undo and re-purchase',()=>{
+  const store=new Map(),app=game(store),{g,Forge}=app;
+  g.towers.push(gem(1,8,4));g.cash=Forge.evolutionPrice-1;
+  const id='e.1.8';
+  app.pin('t.1.8.4');app.pin(id);assert.deepEqual(g.goals,[id]);
+  assert.equal(app.project(id).need,1);app.buy(id);assert(!g.towers[0].evolved);
+  g.cash++;app.mode(2);assert.match(app.towerPage(),/凜冬銀/);
+  app.buy(id);assert.equal(g.cash,0);assert.equal(g.towers[0].level,4);
+  assert(g.towers[0].evolved);assert.deepEqual(g.goals,[]);assert(!app.project(id));
+  const again=game(store);assert(again.g.towers[0].evolved);
+  again.undo();assert(!again.g.towers[0].evolved);
+  assert.deepEqual(again.g.goals,[id]);assert.equal(again.g.cash,150);
+  again.buy(id);again.buy(id);assert.equal(again.g.cash,0);assert(again.g.towers[0].evolved);
+});
+
+test('Skill, recipe, slab and route panels share game definitions and do not change the workbook',()=>{
+  const app=game(),{g,TD,Forge}=app;
+  const old=structuredClone(g);app.mode(2);
+  const details=app.skillPage(),pairs=app.fusionPage();
+  for(const t of TD.types){
+    assert(details.includes(t.skill));
+    if(t.evolution)assert(details.includes(t.evolution.name)&&details.includes(t.evolution.desc));
+  }
+  for(const {slab} of Forge.fusions)assert(pairs.includes(Forge.slabs[slab].name));
+  assert.equal((app.gemsPage().match(/class="cutRow /g)||[]).length,26);
+  assert.equal((app.slabPage().match(/class="cutRow /g)||[]).length,24);
+  for(let i=0;i<TD.types.length;i++){
+    app.filterBy(i);
+    const recipes=TD.recipes.filter(r=>i<8?r.needs.includes(i):r.type===i);
+    const list=app.gemsPage();
+    assert.equal((list.match(/class="cutRow /g)||[]).length,recipes.length);
+    for(const r of recipes)assert(list.includes('cut:watch:r.'+TD.recipes.indexOf(r)+'"'));
+  }
+  assert.deepEqual(g,old);
+  for(let i=0;i<3;i++){
+    app.switchMap(i);
+    const html=app.routePage();
+    assert.match(html,/全線暢通/);
+    assert.equal(html.match(/data-action="lab:leg:/g).length,TD.maps[i].stops.length-1);
+    assert.equal(html.match(/<polyline /g).length,2);
+  }
+  app.mode(1);assert(!app.skillPage().includes('凜冬銀'));assert(!app.fusionPage().includes('雷翼石板'));
 });

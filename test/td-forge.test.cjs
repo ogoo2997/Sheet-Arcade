@@ -43,19 +43,21 @@ test('Old saves keep paid slates and mastery without duplicating currency or cre
   const g=make();
   g.research=[4,1.5,2,1];
   g.towers=[{...stone(1,0),mastery:1},{...stone(2,1,5),mastery:999}];
-  g.rocks=[{x:3,y:4,slab:6,rank:1},{x:4,y:4,slab:0,rank:0}];
+  g.rocks=[{x:3,y:4,slab:Forge.slabs.length,rank:1},{x:4,y:4,slab:0,rank:0}];
   Forge.init(g);
   assert.deepEqual(g.research,[0,0,2]);
   assert(g.towers.every(t=>t.mastery===undefined));
   assert(g.rocks.every(r=>r.slab===undefined&&r.rank===undefined));
 });
 
-test('All 18 same-hand patterns have usable, distinct ingredients and consume exactly one pick',()=>{
+test('All 24 same-hand patterns have usable, distinct ingredients and consume exactly one pick',()=>{
   const signatures=new Set();
-  assert.equal(Forge.slabs.length,6);
-  assert.equal(Forge.patterns.length,18);
+  assert.equal(Forge.slabs.length,12);
+  assert.equal(Forge.patterns.length,24);
+  assert.equal(Forge.fusions.length,4);
   for(const [patternIndex,{slab,rank,needs}] of Forge.patterns.entries()){
     const g=make();
+    assert(slab<8);
     assert.equal(needs.length,rank+1);
     assert(needs.every(id=>Number.isInteger(id)&&id>=0&&id<8));
     const sig=needs.slice().sort().join(',');
@@ -136,7 +138,7 @@ test('Research and mastery scale damage, poison, rate and range with the stronge
 });
 
 test('Only hybrids can spend gold for grade VI, never buying a refinement',()=>{
-  for(let type=0;type<16;type++){
+  for(let type=0;type<21;type++){
     const g=make(),t=stone(1,type);
     g.towers.push(t);
     reject(g,()=>Forge.improve(g,t));
@@ -200,4 +202,116 @@ test('Tier VI keeps legacy refinements through a paid upgrade or matched pair',(
     assert.equal(Forge.cost(out),0);
     assert.deepEqual(reload(g),g);
   }
+});
+
+test('Every hybrid can evolve once from grade IV with enough gold, without using the current pick',()=>{
+  for(let type=0;type<21;type++)for(let level=1;level<=6;level++){
+    const g=make(),t=stone(9,type,level);
+    g.towers.push(t);
+    const eligible=type>=8&&level>=4;
+    assert.equal(Forge.evoCost(t),eligible?150:0);
+    g.cash=149;
+    reject(g,()=>Forge.evolve(g,t));
+    g.cash=400;
+    if(!eligible){reject(g,()=>Forge.evolve(g,t));continue}
+    reject(g,()=>Forge.evolve(g,{...t}));
+    for(const phase of ['running','lost','win']){
+      g.phase=phase;
+      reject(g,()=>Forge.evolve(g,t));
+    }
+    g.phase='build';
+    for(let x=1;x<=5;x++)assert(Gems.place(g,x,0));
+    const hand=structuredClone(g.draft);
+    assert(Forge.evolve(g,t));
+    assert.equal(t.evolved,true);
+    assert.equal(t.level,level);
+    assert.equal(g.cash,250);
+    assert.equal(g.phase,'pick');
+    assert.deepEqual(g.draft,hand);
+    assert.equal(Forge.evoCost(t),0);
+    reject(g,()=>Forge.evolve(g,t));
+    assert.deepEqual(reload(g),g);
+    if(level<6){
+      g.cash=1000;assert(Forge.improve(g,t));assert(t.evolved);
+      assert.equal(t.level,level+1);
+    }
+  }
+});
+test('Evolution and mastery survive valid merges independently and cannot be injected by a forged offer',()=>{
+  for(const n of [2,4])for(const upgraded of [true,false]){
+    const g=make(),level=n===2?5:4;
+    g.towers=Array.from({length:n},(_,i)=>stone(i+1,19,level));
+    if(upgraded)g.towers[n-1].evolved=true;
+    if(n===2)g.towers[0].mastery=3;
+    const anchor=g.towers[0],offer=Gems.options(g,anchor).find(o=>o.parts.length===n);
+    assert.equal(!!offer.evolved,upgraded);
+    assert(Gems.combine(g,anchor,{...offer,evolved:!upgraded}));
+    assert.deepEqual(g.towers,[{...stone(1,19,6),...n===2?{mastery:3}:{},...upgraded?{evolved:true}:{}}]);
+    assert.deepEqual(reload(g),g);
+  }
+  const g=make();
+  g.towers=[stone(1,0,6),stone(2,8,3),stone(3,9,5)];
+  g.towers.forEach(t=>t.evolved=true);
+  g.draft=[{...stone(4,0),evolved:true}];
+  const restored=reload(g);
+  assert.deepEqual(restored.towers.map(t=>!!t.evolved),[false,false,true]);
+  assert.equal(restored.draft[0].evolved,undefined);
+});
+
+test('All slate fusions retain both blockers, chosen location, kills, rank and unspent hand',()=>{
+  for(const [fusionIndex,{slab,needs}] of Forge.fusions.entries()){
+    for(const selected of [0,1])for(let i=1;i<=3;i++)for(let j=1;j<=3;j++){
+      const g=make();
+      const main={x:2,y:4,slab:needs[selected],rank:i,cooldown:.3,kills:3};
+      const other={x:3,y:4,slab:needs[1-selected],rank:j,cooldown:.8,kills:4};
+      g.rocks=[main,other];
+      for(let x=1;x<=5;x++)assert(Gems.place(g,x,0));
+      const path=g.path,hand=structuredClone(g.draft);
+      const offer=Forge.fusionOptions(g,main)[0],rank=Math.ceil((i+j)/2);
+      assert.deepEqual(offer,{slab,rank,parts:[main,other],fusionIndex});
+      assert(Forge.fuse(g,main,offer));
+      assert.deepEqual(g.rocks,[{x:2,y:4,slab,rank,kills:7},{x:3,y:4}]);
+      assert.equal(g.path,path);assert.deepEqual(Route.find(g),path);
+      assert.equal(g.cash,0);assert.equal(g.phase,'pick');assert.deepEqual(g.draft,hand);
+      assert.deepEqual(Forge.fusionOptions(g,main),[]);
+      assert.deepEqual(reload(g),g);
+      reject(g,()=>Forge.fuse(g,main,offer));
+    }
+  }
+});
+test('Slate fusions reject stale, fabricated and inactive choices, and preserve unchosen copies',()=>{
+  const g=make(),main={x:1,y:4,slab:0,rank:1},a={x:2,y:4,slab:5,rank:2},b={x:3,y:4,slab:5,rank:3};
+  g.rocks=[main,a,b];
+  const choices=Forge.fusionOptions(g,main);
+  assert.equal(choices.length,2);
+  assert.deepEqual(choices.map(o=>o.parts[1]),[a,b]);
+  const selected=choices[1];
+  assert.deepEqual(Forge.fusionOptions(g,{...main}),[]);
+  for(const patch of [{parts:[main,main]},{parts:[b,main]},{parts:[main,{...b}]},{parts:[main,b,a]},
+    {rank:3},{fusionIndex:1},{slab:9}])reject(g,()=>Forge.fuse(g,main,{...selected,...patch}));
+  for(const phase of ['lost','running','win']){
+    g.phase=phase;assert.deepEqual(Forge.fusionOptions(g,main),[]);
+    reject(g,()=>Forge.fuse(g,main,selected));
+  }
+  g.phase='ready';
+  assert(Forge.fuse(g,main,selected));
+  assert.deepEqual(a,{x:2,y:4,slab:5,rank:2});
+  assert.equal(g.phase,'ready');
+});
+test('In-place fusions rebuild ally and enemy ranges and combine distinct bonuses without stacking duplicates',()=>{
+  const g=make(),r={x:1,y:4,slab:2,rank:3},s={x:2,y:4,slab:6,rank:3};
+  const t=stone(6,2);
+  g.rocks=[r,s];
+  assert.equal(Forge.field(g,t).slow,0);
+  const near=(value,expected)=>assert(Math.abs(value-expected)<1e-8);
+  near(Forge.stats(g,t,base).range,6*1.18);
+  assert(Forge.fuse(g,r,Forge.fusionOptions(g,r)[0]));
+  near(Forge.stats(g,t,base).range,6*1.20);
+  assert.equal(Forge.field(g,t).slow,.39);
+  g.rocks.push({x:5,y:4,slab:6,rank:3},{x:7,y:4,slab:8,rank:2},{x:8,y:4,slab:9,rank:3},
+    {x:9,y:4,slab:11,rank:1},{x:10,y:4,slab:0,rank:3});
+  const stats=Forge.stats(g,t,base);
+  near(stats.range,6*1.20);near(stats.delay,1/1.34);assert.equal(stats.damage,148);
+  assert.deepEqual(Forge.field(g,t),{slow:.39,shred:.36});
+  assert.deepEqual(Forge.field(reload(g),t),Forge.field(g,t));
 });

@@ -2,7 +2,7 @@ const board=$('board'),canvas=$('canvas'),ctx=canvas.getContext('2d');
 let cw=1,ch=1,bw=1,bh=1,lastPaint=0,gridTiles=[];
 const same=(p,x,y)=>p&&p.x===x&&p.y===y;
 function renderGrid(){
- const stops=TD.maps[g.map].stops,route=g.path,road=new Map();
+ const stops=TD.maps[g.map].stops,route=currentPath(),road=new Map();
  updateNavigator();
  for(let i=0;i<route.length-1;i++){
   const [x,y]=route[i],[a,b]=route[i+1];
@@ -24,9 +24,9 @@ function renderGrid(){
    content=s===0?'入':s===stops.length-1?'出':'<span>'+two(s)+'</span>'
   }else if(t&&t.type!=null){
    const draft=isDraft(t);
-   cl+=draft?' sample':' made';if(t.mastery)cl+=' refined';if(t.type>=8)cl+=' special';
+   cl+=draft?' sample':' made';if(t.mastery)cl+=' refined';if(t.evolved)cl+=' evolved';if(t.type>=8)cl+=' special';
    styleText='--color:'+tints[t.type]+';--tint:'+cuts[t.type]+';';desc=(draft?'樣品 ':'成品 ')+gemTitle(t);
-   content=deep()?two(t.type+1)+t.level:'<span class="stonecell">'+(isPlay()?jewel(t.type,23):'<i class="seedDot"></i>'+codes[t.type])+'<small>'+(t.mastery?'+'+t.mastery:t.level)+'</small></span>'
+   content=deep()?two(t.type+1)+t.level:'<span class="stonecell">'+(isPlay()?jewel(t.type,23,t.evolved):'<i class="seedDot"></i>'+codes[t.type])+'<small>'+(t.mastery?'+'+t.mastery:t.level)+'</small></span>'
   }else if(t?.slab!=null){
    const s=Forge.slabs[t.slab];cl+=' stone engraved';desc=slabTitle(t);
    styleText='--hue:'+s.color+';';
@@ -63,7 +63,7 @@ function formula(){
   const {x,y}=p,t=anyAt(x,y);
   if(t?.type!=null){
    const f=towerStats(t);
-   value=gemTitle(t)+'　｜　'+descOf(t.type)+'　｜　'+word('處理量','傷害')+' '+f.damage+'　'+word('範圍','射程')+' '+fixed(f.range)+' 格　間隔 '+fixed(f.delay,3)+' 秒'
+   value=gemTitle(t)+'　｜　'+traitOf(t)+'　｜　'+word('處理量','傷害')+' '+f.damage+'　'+word('範圍','射程')+' '+fixed(f.range)+' 格　間隔 '+fixed(f.delay,3)+' 秒'
   }else if(t?.slab!=null)value=slabTitle(t)+'　｜　'+slabEffect(Forge.slabs[t.slab],t.rank);
   else if(t)value=word('封存格，點選可拆除。','石牆可以拆除。石板只能使用本波的五顆寶石製作。');
   else if(stopAt(x,y)>=0)value='固定節點，必須保持暢通。';
@@ -126,8 +126,8 @@ function paint(){
   if(e.kind!=='shot')continue;
   ctx.save();const u=e.age/e.duration,col=tints[e.type];ctx.globalAlpha=1-u;
   ctx.beginPath();ctx.moveTo(X(e.x),Y(e.y));ctx.lineTo(X(e.tx),Y(e.ty));ctx.strokeStyle=col;ctx.lineWidth=isPlay()?2.6:1.3;ctx.stroke();
-  if((TD.stats(e.type,towerAt(e.x,e.y)?.level||1).splash||0)>0){
-    const r=TD.stats(e.type,towerAt(e.x,e.y)?.level||1).splash*(.24+.76*u);
+  if(e.radius>0){
+    const r=e.radius*(.24+.76*u);
     ctx.beginPath();ctx.ellipse(X(e.tx),Y(e.ty),cw*r,ch*r,0,0,Math.PI*2);
     ctx.fillStyle=col+'28';ctx.fill();ctx.stroke()
   }
@@ -158,6 +158,10 @@ function paint(){
   const label=TD.air(g.wave)&&e.type===0?word('空','翼'):isPlay()?['兵','快','甲','群','王','盾','生','突'][e.type]:['普','急','重','小',cw<30?'專':'專車','保','回','限'][e.type];
   rect(x-w/2,y-h/2,w,h,isPlay()?5:3,isPlay()?color:fill,color);
   ctx.fillStyle=isPlay()?'white':color;ctx.font='bold '+Math.round(Math.min(h*.64,14,w*(label.length===2?.43:.8)))+'px "Microsoft JhengHei",sans-serif';ctx.fillText(label,x,y-1);
+  if(isPlay()&&(e.stun>0||e.markTime>0||e.burn>0)){
+   const status=e.stun>0?'#f6ac16':e.markTime>0?'#bd36b1':'#f35412';
+   rect(x-w/2-1.5,y-h/2-1.5,w+3,h+3,4,null,status)
+  }
   if(e.shield>0)rect(x-w/2+1,y-h/2-1,(w-2)*e.shield/e.maxShield,2.5,0,'#44baff');
   rect(x-w/2+1,y+h/2-2,w-2,2.7,0,'#e1dcd4');
   rect(x-w/2+1,y+h/2-2,(w-2)*ratio,2.7,0,ratio>.55?'#269570':ratio>.25?'#e09220':'#db503f')
@@ -166,8 +170,8 @@ function paint(){
   if(e.kind==='shot'||e.kind==='pulse')continue;
   const u=e.age/e.duration,x=X(e.x),y=Y(e.y)-ch*(.35+.62*u);
   ctx.save();ctx.globalAlpha=Math.min(1,2-2*u);ctx.font='bold 13px "Segoe UI",sans-serif';
-  const val=(e.kind==='kill'?'+':'−')+e.value;
-  ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(val,x,y);ctx.fillStyle=e.kind==='kill'?'#08754a':'#bd322e';ctx.fillText(val,x,y);ctx.restore()
+  const val=e.kind==='skill'?e.value:(e.kind==='kill'?'+':'−')+e.value;
+  ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(val,x,y);ctx.fillStyle=e.kind==='skill'?tints[e.type]:e.kind==='kill'?'#08754a':'#bd322e';ctx.fillText(val,x,y);ctx.restore()
  }
 }
 function tileEvent(e){const el=e.target.closest('[data-k]');if(!el)return null;const k=+el.dataset.k;return {x:k%TD.W,y:Math.floor(k/TD.W)}}

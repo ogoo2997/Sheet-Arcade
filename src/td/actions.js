@@ -14,7 +14,7 @@ function jump(value){
 }
 function palette(){
  const choices=cover?[['all','全部明細'],['pending','待出貨'],['sort','依待出數排序'],['csv','匯出明細'],['cover','返回排程']]:
- [['batch','批次控制'],['lab:up','研發中心  升級規劃'],['lab:slab','本批加工  石板配方'],['lab:intel','批次預報  波次情報'],['cover','出貨明細'],['log','批次紀錄'],['recipes','合成配方表'],['qualityInfo','品管等級'],['help','操作說明'],['plan','重設排程'],['csv','匯出紀錄'],...TD.maps.map((m,i)=>['sheet:'+i,m.name])];
+ [['batch','批次控制'],['lab:up','研發中心  升級規劃'],['lab:skills','品種圖鑑  寶石技能  進化'],['lab:map','動線檢查  地圖'],['lab:fusion','模組配對  石板二次合成'],['lab:slab','本批加工  石板配方'],['lab:intel','批次預報  波次情報'],['cover','出貨明細'],['log','批次紀錄'],['recipes','合成配方表'],['qualityInfo','品管等級'],['help','操作說明'],['plan','重設排程'],['csv','匯出紀錄'],...TD.maps.map((m,i)=>['sheet:'+i,m.name])];
  popup('搜尋指令'+(cover?'':'或庫位'),'<input id="searchInput" autocomplete="off" placeholder="'+(cover?'輸入關鍵字':'輸入關鍵字或庫位')+'"><div id="results"></div>');
  const search=$('searchInput');
  function options(){
@@ -39,6 +39,7 @@ function openWorkbookSheet(index){
 function doAction(a){
  if(sleeping)return;
  if(a.startsWith('cut:')&&!cover)return cutAction(...a.split(':').slice(1));
+ if(a.startsWith('link:')&&!cover)return fuseAction(...a.split(':').slice(1));
  if(a.startsWith('lab:')&&!cover)return labAction(a.split(':').slice(1));
  if(a.startsWith('cmd:')){dialog.close();return doAction(a.slice(4))}
  const [k,v]=a.split(':'),n=Number(v);
@@ -77,7 +78,7 @@ case 'flow':markedLeg=-1;opts.flow=!opts.flow;break;
   case 'view':if(g.towers[n])inspect(g.towers[n]);return;
   case 'keep':if(isDraft(selection))commitGem();return;
   case 'target':return changeTarget();
-  case 'recipes':return openLab('gems');
+  case 'recipes':return labAction(['gems']);
   case 'options':return optionsBox();
   case 'combine':{
    const option=TD.options(g,selection)[n];
@@ -148,10 +149,13 @@ window.addEventListener('keydown',e=>{
   if(p){e.preventDefault();cellClick(p.x,p.y)}
   return
  }
- if(k==='c')openLab('gems');
+ if(k==='c')labAction(['gems']);
  if(k==='u')openLab('up');
  if(k==='v')openLab('intel');
  if(k==='b')openLab('slab');
+ if(k==='k')labAction(['skills']);
+ if(k==='m')openLab('map');
+ if(k==='j')openLab('fusion');
  if(/^[1-5]$/.test(k)){e.preventDefault();focusDraft(+k-1)}
 });
 function resizeSheet(){if(!sleeping&&!cover){resizeBoard();paint()}}

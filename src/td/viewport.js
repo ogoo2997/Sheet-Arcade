@@ -6,15 +6,7 @@ let lastViewWidth=0,lastViewHeight=0,scrollXRatio=.5,scrollYRatio=.5;
 let dragState=null,dragging=false,swallowClick=false,miniDrag=null;
 function updateNavigator(){
  const path=currentPath(),stops=TD.maps[g.map].stops;
- legs=[];legCells.clear();
- let start=0;
- for(let j=1;j<stops.length;j++){
-  const [x,y]=stops[j];let end=start+1;
-  while(end<path.length&&(path[end][0]!==x||path[end][1]!==y))end++;
-  if(end===path.length)break;
-  legs.push(path.slice(start,end+1));
-  start=end
- }
+ legs=Route.segments(g.map,path);legCells.clear();
  const names=stops.map((_,i)=>i===0?'入口':i===stops.length-1?'出口':two(i));
  if(markedLeg>=legs.length||!opts.flow)markedLeg=-1;
  if(markedLeg>=0)for(const [x,y] of legs[markedLeg])legCells.add(key(x,y));

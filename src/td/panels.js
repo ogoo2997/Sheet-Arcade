@@ -24,7 +24,7 @@ const running=g.phase==='running',lost=g.phase==='lost',choosing=g.phase==='pick
     '常用':run+speed+divider+btn('undo','undo','復原','','title="Ctrl + Z" '+(canUndo()?'':'disabled'))+recipes+quality+lab+forecast+flow+plan,
     '檔案':fileTools+divider+btn('cover','table','出貨明細')+plan,
     '資料':run+divider+lab+forecast+btn('log','chart','批次紀錄')+btn('csv','download','匯出紀錄')+btn('cover','table','出貨明細'),
-    '檢視':btn('resetZoom','focus','符合視窗')+btn('minus','minus','縮小')+btn('plus','plus','放大')+btn('toggleNav','table','區域總覽')+divider+flow+btn('cover','table','出貨明細')
+    '檢視':btn('resetZoom','focus','符合視窗')+btn('minus','minus','縮小')+btn('plus','plus','放大')+btn('toggleNav','table','區域總覽')+btn('lab:map','branch',word('動線檢查','地圖檢查'))+divider+flow+btn('cover','table','出貨明細')
   })[tab]||run;
   tools+='<span class="spacer"></span>'+formats
  }
@@ -84,7 +84,7 @@ function sampleList(){
 }
 function inventory(){
  const stones=g.rocks.filter(r=>r.slab!=null),n=g.towers.length+stones.length,rocks=g.rocks.length-stones.length;
- const content=g.towers.map((t,i)=>'<button class="inv" data-action="view:'+i+'">'+jewel(t.type,19)+'<span>'+tag(t)+'</span><span class="adr">'+pos(t)+'</span><b id="k'+i+'">'+t.kills+'</b></button>').join('')+
+ const content=g.towers.map((t,i)=>'<button class="inv" data-action="view:'+i+'">'+jewel(t.type,19,t.evolved)+'<span>'+tag(t)+'</span><span class="adr">'+pos(t)+'</span><b id="k'+i+'">'+t.kills+'</b></button>').join('')+
  stones.map(r=>btn('cut:view:'+key(r.x,r.y),'',stamp(Forge.slabs[r.slab])+'<span>'+slabTitle(r)+'</span><span class="adr">'+pos(r)+'</span><b id="sk'+key(r.x,r.y)+'">'+(r.kills||0)+'</b>','inv')).join('');
  return '<div class="sectionhead"><b>'+word('成品清單','寶石與石板')+'</b>'+chip(n+' 件')+'</div>'+
  '<div class="infoLine"><span>'+word('封存','石牆')+' '+rocks+' 格</span><span>'+word('地面動線','地面路徑')+' '+(g.path.length-1)+' 格</span></div>'+
@@ -98,7 +98,7 @@ function detailSide(t){
  const s=towerStats(t),offers=TD.options(g,t),picking=draft&&g.phase==='pick',permanent=g.towers.includes(t);
  const attrs=[s.splash?'範圍半徑 '+s.splash+' 格':'',s.poison?'毒傷 '+s.poison+' / 秒':'',s.slow?'減速 '+Math.round(s.slow*100)+'%':'',s.shred?'破甲 '+Math.round(s.shred*100)+'%':'',s.antiair>1?'對空 ×'+s.antiair:'',s.aura?'光環 +'+Math.round(s.aura*100)+'% · '+s.auraRange+' 格':'',s.multi>1?'同時 '+s.multi+' 個目標':'',s.chain?'連鎖 '+s.chain+' 個目標':'',t.haste&&g.phase==='running'?'攻速 +'+Math.round(t.haste*100)+'%':''].filter(Boolean);
  const data=(name,v)=>'<div><span>'+name+'</span><b>'+v+'</b></div>';
- let line=title+'<div class="iname">'+badge(t.type,30)+'<div><b>'+gemTitle(t)+'</b><small>'+descOf(t.type)+'</small></div></div>'+
+ let line=title+'<div class="iname">'+badge(t.type,30,t.evolved)+'<div><b>'+gemTitle(t)+'</b><small>'+traitOf(t)+'</small></div></div>'+
  '<div class="spec">'+data(word('單次處理','傷害'),s.damage)+data(word('涵蓋範圍','射程'),fixed(s.range)+' 格')+data('間隔',fixed(s.delay,3)+' 秒')+data(word('累計處理','擊退'),'<span id="tkills">'+t.kills+'</span>')+'</div>';
  if(isPlay()&&attrs.length)line+='<div class="effectText">'+attrs.join('　')+'</div>';
  if(picking){
@@ -110,9 +110,11 @@ function detailSide(t){
  else if(draft)line+='<div class="smalltip">取滿 5 筆後即可保留或合成。點選其他空格可繼續取樣。</div>';
  else if(permanent){
   line+=btn(t.type<8?'lab:gems':'lab:up','up',towerAction(t)+(Forge.cost(t)?'　'+Forge.cost(t):''),'wideBtn enhance');
+  if(t.type>=8&&!t.evolved)line+=btn('lab:evo:'+key(t.x,t.y),'up',word('專案加工','特殊進化')+(Forge.evoCost(t)?'　'+Forge.evoCost(t):'　Ⅳ 解鎖'),'wideBtn evoBtn');
   line+=btn('target','filter',word('處理順序','優先鎖定')+'　'+(isPlay()?['最前方','最高血量','最後方']:['最前端','最大量','最後端'])[t.target],'targetbtn');
   if(canEdit())line+='<div class="gbtns">'+btn('options','branch','合成 ('+offers.length+')','',disabled(!offers.length))+btn('remove','wipe','拆除','remove')+'</div>'
  }
+ line+=btn('lab:skill:'+t.type,'help',word('品種說明','技能圖鑑')+'　K','skillLink');
  if(TD.canDowngrade(g,t))line+=btn('cut:lower','',word('降低分級','降級')+'　'+rank(t.level)+' → '+rank(t.level-1),'wideBtn cutLower');
  if(offers.length)line+='<div class="optionsummary">'+[...new Set(offers.map(o=>tag(o)))].map(name=>chip(name)).join('')+'</div>';
  if(picking)line+='<div class="dotsel">'+g.draft.map((v,i)=>btn('sample:'+i,'',jewel(v.type,17)+rank(v.level),v===t?'chosen':'','title="'+pos(v)+' '+tag(v)+'"')).join('')+'</div>';
@@ -172,7 +174,7 @@ function qualityBox(){
 }
 function helpBox(){
  if(cover)return popup('工作表說明','<p>選取儲存格可查看數值或公式，點欄位標題排序。工具列可篩選待出貨資料、匯出 CSV。表中資料為本機範例。</p><p>點右上方「返回排程」回到作業區，或按 Esc 回到庫存總覽。</p>');
- popup('操作說明','<div class="helptext"><h3>每波放五顆，留一件成品</h3><p>點選五個位置，每格會抽到一顆寶石。點滿後可保留其中一顆，或用這次機會合成一座寶石塔或石板。未保留的格子會變成石牆。開始前可按 Ctrl + Z 復原，移動位置不會重抽。</p><h3>地面動線與空運</h3><p>地面敵人會經過所有編號節點後抵達出口。淺綠色動線也可以放置，敵人會改道，不能完全封路。點石牆可免費拆除。空運波次沿藍色虛線通行，不受石牆影響。</p><h3>大圖操作</h3><p>按 F9 展開工作表，在「檢視」可開關區域總覽。點小地圖可放大定位，點區段可追蹤動線。放大後可直接拖曳地圖，按住 Ctrl 滾動滑鼠可縮放。按「全圖」還原。按 Ctrl + K 輸入 A3 到 AK33 的位址即可跳格。</p><h3>合成與品管</h3><p>同種同級兩顆升一階、四顆升兩階，最高 Ⅵ。按 C 查複合配方，需要指定品種與等級。可手動降級一般寶石。選擇任一材料格作為成品位置，消耗其他材料。只使用既有寶石時不占本波名額。可在每波第一次放置前提升品管，抽滿五顆後可花費預算整批重抽。</p><p>按「開始批次」進入戰鬥，敵人通過出口會扣生命。每 5 波有首領，通關 20 波後可保留配置挑戰精英 21–40 波，再進入無盡模式。按 V 可查看每波的實際數值和收入。</p><h3>升級與石板</h3><p>按 U 研究全局強化、升級複合寶石或試算支出。金幣不能直接提高普通寶石等級。按 B 查石板配方，只計本波的五顆，品種要對、等級不限。集齊兩、三、四個指定材料可製作 Ⅰ、Ⅱ、Ⅲ 階石板。每座石板會獨立攻擊範圍內的地面與飛行敵人，並保留阻擋效果。石板階級在製作時決定，拆除不返還材料。</p><h3>切換地圖與工作表</h3><p>左上方選單可切換三張地圖，各自保留進度。右上方「出貨明細」可查閱範例報表。點下方分頁切換工作表，或按 Esc 回到庫存總覽。離開戰鬥會自動暫停，回來後按空白鍵繼續。</p><div class="hotkeys"><span>1 – 5　檢視本批樣品</span><span>右鍵　取消選取</span><span>C　寶石合成</span><span>B　石板配方</span><span>U　升級規劃</span><span>V　波次情報</span><span>Ctrl + Z　復原</span><span>F7　數量模式</span><span>F8　圖示模式</span><span>Esc　回到庫存總覽</span><span>空白鍵　開始或暫停</span></div></div><div class="endactions">'+btn('close','tick','知道了','primary')+'</div>','wide')
+ popup('操作說明','<div class="helptext"><h3>每波放五顆，留一件成品</h3><p>點選五個位置，每格會抽到一顆寶石。點滿後可保留其中一顆，或用這次機會合成一座寶石塔或石板。未保留的格子會變成石牆。開始前可按 Ctrl + Z 復原，移動位置不會重抽。</p><h3>地面動線與空運</h3><p>地面敵人會經過所有編號節點後抵達出口。淺綠色動線也可以放置，敵人會改道，不能完全封路。點石牆可免費拆除。空運波次沿藍色虛線通行，不受石牆影響。</p><h3>大圖操作</h3><p>按 F9 展開工作表，在「檢視」可開關區域總覽。點小地圖可放大定位，點區段可追蹤動線。放大後可直接拖曳地圖，按住 Ctrl 滾動滑鼠可縮放。按「全圖」還原。按 Ctrl + K 輸入 A3 到 AK33 的位址即可跳格。</p><h3>合成與品管</h3><p>同種同級兩顆升一階、四顆升兩階，最高 Ⅵ。按 C 查複合配方，需要指定品種與等級。可手動降級一般寶石。選擇任一材料格作為成品位置，消耗其他材料。只使用既有寶石時不占本波名額。可在每波第一次放置前提升品管，抽滿五顆後可花費預算整批重抽。</p><p>按「開始批次」進入戰鬥，敵人通過出口會扣生命。每 5 波有首領，通關 20 波後可保留配置挑戰精英 21–40 波，再進入無盡模式。按 V 可查看每波的實際數值和收入。</p><h3>升級與石板</h3><p>按 U 研究全局強化、升級複合寶石或試算支出。金幣不能直接提高普通寶石等級。按 B 查石板配方，只計本波的五顆，品種要對、等級不限。集齊兩、三、四個指定材料可製作 Ⅰ、Ⅱ、Ⅲ 階石板。每座石板會獨立攻擊範圍內的地面與飛行敵人，並保留阻擋效果。按 J 可用兩座指定石板合成一座，階級取平均後無條件進位，另一格變石牆。拆除不返還材料。</p><h3>進化與地圖檢查</h3><p>複合寶石到達 Ⅳ 階後，按 U 或選取該寶石，可以花費金幣解鎖進化技能。進化保留等級與擊退數，之後可繼續升階。按 K 查技能和進化效果。按 M 可對照地面及飛行路徑、各段距離和重走步數。</p><h3>切換地圖與工作表</h3><p>左上方選單可切換三張地圖，各自保留進度。右上方「出貨明細」可查閱範例報表。點下方分頁切換工作表，或按 Esc 回到庫存總覽。離開戰鬥會自動暫停，回來後按空白鍵繼續。</p><div class="hotkeys"><span>1 – 5　檢視本批樣品</span><span>右鍵　取消選取</span><span>C　寶石合成</span><span>B　石板配方</span><span>U　升級規劃</span><span>V　波次情報</span><span>K　技能圖鑑</span><span>J　石板二次合成</span><span>M　地圖檢查</span><span>Ctrl + Z　復原</span><span>F7　數量模式</span><span>F8　圖示模式</span><span>Esc　回到庫存總覽</span><span>空白鍵　開始或暫停</span></div></div><div class="endactions">'+btn('close','tick','知道了','primary')+'</div>','wide')
 }
 
 function logRows(){

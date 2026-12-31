@@ -46,9 +46,9 @@ test('On every expanded map, the first unblocked regular delivery takes 27–43 
   assert.equal(g.towers.length+g.draft.length+g.rocks.length,0);
  }
 });
-test('All eight opening gems and eight hybrids work alone, stable stats and economy',()=>{
- assert.equal(TD.types.length,16);
- for(let i=0;i<16;i++){
+test('All eight opening gems and thirteen hybrids work alone, stable stats and economy',()=>{
+ assert.equal(TD.types.length,21);
+ for(let i=0;i<TD.types.length;i++){
   for(let l=1;l<6;l++){
    const a=TD.stats(i,l),b=TD.stats(i,l+1);
    assert(b.damage>a.damage&&b.range>=a.range&&a.delay>0);

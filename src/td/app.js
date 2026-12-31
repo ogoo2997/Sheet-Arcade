@@ -51,6 +51,7 @@ const canUndo=()=>canEdit()&&(g.memo||g.draft.length>0);
 const isDraft=t=>g.draft.includes(t);
 const currentPath=()=>TD.air(waveView())?TD.maps[g.map].path:g.path;
 const descOf=i=>isPlay()?TD.types[i].desc:labels[i];
+const traitOf=t=>isPlay()&&t.evolved?TD.types[t.type].evolution.desc:descOf(t.type);
 const qualityAllowed=()=>g.phase==='build'&&!g.draft.length&&!g.draws.length;
 const pos=t=>coord(t.x,t.y);
 
@@ -109,7 +110,7 @@ function commitGem(option=null){
  if(picking)g.prePick=before;
  g.memo=before;resetPointer();refresh();
  const out=towerAt(t.x,t.y);
- toast((option?'已合成 ':'已保留 ')+towerName(out.type)+'　'+rank(out.level)+'　·　'+pos(out),1750)
+ toast((option?'已合成 ':'已保留 ')+tag(out)+'　·　'+pos(out),1750)
 }
 function removeItem(){
  if(!canEdit()||!selection)return;
@@ -201,6 +202,7 @@ function refresh(store=true){
 }
 function fx(event){
  if(event.kind==='kill')g.income+=event.value;
+ if(event.kind==='skill'&&!isPlay())return;
  if(!deep()&&effects.length<150)effects.push({...event,age:0,duration:event.kind==='shot'?.19:event.kind==='pulse'?.32:.53})
 }
 function frame(now){

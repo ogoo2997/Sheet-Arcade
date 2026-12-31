@@ -13,7 +13,7 @@ function towerStats(t){
  let haste=0;
  for(const other of g.towers){
   if(sameCell(other,t.x,t.y))continue;
-  const a=TD.stats(other.type,other.level);
+  const a=TD.effective(g,other);
   if(a.aura>haste&&(other.x-t.x)**2+(other.y-t.y)**2<=a.auraRange**2)haste=a.aura
  }
  return {...s,delay:s.delay/(1+haste)}
@@ -21,8 +21,8 @@ function towerStats(t){
 const slateCount=()=>g.rocks.filter(r=>r.slab!=null).length;
 function slabEffect(s,r){
  const i=Forge.slabs.indexOf(s);
- const effect=word(['效率','產量','移速','阻力','保價','空運'][i],['攻速','攻擊與毒傷','移速','護甲','對盾','對空'][i]);
- return effect+' '+(i===2||i===3?'−':'+')+percent(s.values[r-1])+'　·　'+s.ranges[r-1]+' 格'
+ const effect=word(['效率','產量','移速','阻力','保價','空運','半徑','回流','效率','產量','移速','阻力'][i],s.effect);
+ return effect+' '+(s.negative?'−':'+')+percent(s.values[r-1])+'　·　'+s.ranges[r-1]+' 格'
 }
 function rockDetail(t){
  const s=Forge.slabs[t.slab];
@@ -31,10 +31,14 @@ function rockDetail(t){
  const pulse=s&&Forge.pulse(t,waveView());
  const info=s?'<p class="intro">'+slabEffect(s,t.rank)+'<br>'+word('區域作業','範圍脈衝')+'　'+pulse.damage+' / '+pulse.delay+' 秒　·　'+word('已處理','擊退')+' <b id="tkills">'+(t.kills||0)+'</b></p>':
  '<p class="intro">'+word('封存格可以免費清除。模組只在每批選樣時製作。','石牆可免費拆除。石板只能在每波五選一時製作。')+'</p>';
- return head+info+btn('lab:slab','batch',word('本批加工','石板配方'),'wideBtn enhance')+
+ const pairs=s?Forge.fusionOptions(g,t).length:0;
+ return head+info+(s&&isPlay()?'<div class="effectText">'+s.desc+'</div>':'')+
+ (s?btn(pairs?'link:from:'+key(t.x,t.y):'lab:fusion','branch',word('模組配對','石板二次合成')+(pairs?' ('+pairs+')':''),pairs?'wideBtn primary':'wideBtn enhance'):'')+
+ btn('lab:slab','batch',word('本批加工','石板配方'),'wideBtn enhance')+
  btn('remove','wipe','拆除'+label,'wideBtn',disabled(!canEdit()))
 }
 function towerKey(t){return ['t',key(t.x,t.y),t.type,t.level+(t.mastery||0)].join('.')}
+const evolutionKey=t=>['e',key(t.x,t.y),t.type].join('.');
 function project(id){
  if(typeof id!=='string'||id.length>22)return;
  const [kind,a,b]=id.split('.'),i=Number(a);
@@ -45,6 +49,10 @@ function project(id){
   title=word(r.alias,r.name)+' '+rank(n+1);price=r.costs[n];run=()=>Forge.study(g,i)
  }else if(kind==='q'&&id==='q.'+g.quality){
   title=word('品管','品質')+' '+(g.quality+1);price=TD.qualityCost(g);run=()=>qualityAllowed()&&TD.quality(g)
+ }else if(kind==='e'){
+  const t=target=g.towers.find(p=>key(p.x,p.y)===i);
+  if(!t||evolutionKey(t)!==id||!Forge.evoCost(t))return;
+  title=pos(t)+' '+titleOf({...t,evolved:true});price=Forge.evoCost(t);run=()=>Forge.evolve(g,t)
  }else if(kind==='t'){
   const t=target=g.towers.find(p=>key(p.x,p.y)===i);
   if(!t||towerKey(t)!==id)return;
@@ -102,16 +110,16 @@ function towerPage(){
  const rows=tList.map(t=>{
   const s=towerStats(t),up=nextTower(t),next=Forge.cost(t)?towerStats(up):null;
   const diff=(k,d)=>fixed(s[k],d)+(next?' → <strong>'+fixed(next[k],d)+'</strong>':'');
-  return '<div class="labRow towerRow '+(selection===t?'current':'')+'"><b>'+jewel(t.type,24)+'<span>'+tag(t)+'<small>'+pos(t)+(next?'　→ '+rank(up.level)+(up.mastery?' +'+up.mastery:''):'')+'</small></span></b><div>'+
+  return '<div class="labRow towerRow '+(selection===t?'current':'')+'"><b>'+jewel(t.type,24,t.evolved)+'<span>'+tag(t)+'<small>'+pos(t)+(next?'　→ '+rank(up.level)+(up.mastery?' +'+up.mastery:''):'')+'</small></span></b><div>'+
    word('處理','傷害')+' '+diff('damage')+'　'+word('半徑','射程')+' '+diff('range')+'<small>間隔 '+diff('delay',3)+' 秒'+(s.poison?'　'+word('持續','毒傷')+' '+diff('poison')+' / 秒':'')+'</small></div>'+
-   projectButtons(towerKey(t),'升階')+'</div>'
+   projectButtons(towerKey(t),'升階')+'</div>'+evolutionRow(t)
  }).join('');
- return headline(word('複合品項','複合寶石升階'),'最高 Ⅵ')+
+ return headline(word('複合品項','複合寶石升階與進化'),word('Ⅳ 可加工','Ⅳ 可進化')+'　·　最高 Ⅵ')+
  (rows||'<p class="labHint">'+word('完成指定品種及等級的配方，便可在此升階。','合出複合寶石後，可在此用金幣升階。')+'</p>')+
  btn('lab:gems','branch',word('查看分級配方','查看寶石配方')+'　C','wideBtn enhance')
 }
 function upgrades(){
- const towerSelected=g.towers.includes(selection)&&selection.type>=8;
+ const towerSelected=g.towers.some(t=>t.type>=8);
  return towerSelected?towerPage()+researchPage():researchPage()+towerPage()
 }
 // Forecast only. Derive costs and odds through the same functions used at checkout.
@@ -134,6 +142,7 @@ function budgetPage(){
  let total=0;
  const levels=arr(6,i=>{
   const v={type:8,...t,level:i+1};
+  if(i<3)delete v.evolved;
   const cost=i?Forge.cost({...v,level:i}):0;
   if(i>=level)total+=cost;
   const value=t?towerStats(v):null;
@@ -159,7 +168,7 @@ function budgetPage(){
  const study=headline(word('整體效率','全局研究'),'全部升滿尚需 '+amount(remaining)+' '+fundsLabel())+
   head(['項目','Ⅰ · 費用','Ⅱ · 費用','Ⅲ · 費用','尚需','預計備足'],research);
  return '<p class="labHint">'+(t?'已含目前的區域及研究加成。':'在地圖選取'+word('成品','已建寶石')+'可查看各階數值。')+' 金幣逐列獨立試算，假設從下一'+waveLabel()+'開始全數完成、沒有其他支出或合成。</p>'+
- tower+study+headline(word('品管機率','寶石品質機率'),'升滿尚需 '+price+' '+fundsLabel())+head(['等級','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','本級費用','累計尚需'],odds)
+ tower+(t&&!base?evolutionRow(t):'')+study+headline(word('品管機率','寶石品質機率'),'升滿尚需 '+price+' '+fundsLabel())+head(['等級','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','本級費用','累計尚需'],odds)
 }
 function goalsPage(){
  let credits=g.cash;
@@ -175,7 +184,7 @@ function goalsPage(){
   return '<div class="labRow goalRow"><b>'+two(i+1)+'　'+p.title+'</b><div>'+p.price+' '+p.unit+'　'+eta+'<small>依序執行後餘 '+amount(credits)+' '+p.unit+'</small></div>'+projectButtons(id,'執行')+'</div>'
  }).join('');
  return headline('追蹤清單　'+g.goals.length+' / 3','每項均需手動執行')+
-  (rows||'<p class="labHint">在研究、品質或複合升階項目按「追蹤」，就能估算還要累積多久的收入。最多追蹤三筆，每格一筆。</p>')+
+  (rows||'<p class="labHint">在研究、品質、升階或進化項目按「追蹤」，就能估算還要累積多久的收入。最多追蹤三筆，每格一筆。</p>')+
   '<p class="labNote">依清單順序，假設從下一'+word('批','波')+'起全部'+word('完成且無異常','擊退且無漏怪')+'、沒有其他支出。'+(g.phase==='running'?'本次進行中的剩餘收入未計入。':'')+'按「已追蹤」可取消，資源不會被預扣。</p>'
 }
 const waveLabel=()=>word('批','波');
@@ -205,19 +214,30 @@ function intelPage(n){
 function eliteBox(){
  popup(word('第二階段完成','守住精英 40 波！'),'<p>'+TD.maps[g.map].name+'　·　'+word('可用額度','基地生命')+' '+g.lives+' / '+g.maxLives+'　·　'+fundsLabel()+' '+g.cash+'</p><p>現有配置已保留，第 41 '+waveLabel()+'起進入'+word('延伸批次','無盡模式')+'。</p><div class="endactions">'+btn('log','chart','查看紀錄')+btn('close','tick','繼續','primary')+'</div>')
 }
-let labPage='up',labWave=1;
+function evolutionRow(t){
+ const form=TD.types[t.type].evolution;
+ if(!form)return '';
+ const caption=t.evolved?word('已加工','已進化'):word('進階加工','進化');
+ const outcome=titleOf({...t,evolved:true});
+ const effect=word('保留目前等級與累計處理量。',form.desc);
+ const tools=t.evolved?'<span class="labMax">已完成</span>':t.level<4?'<span class="labMax">Ⅳ 解鎖</span>':projectButtons(evolutionKey(t),caption);
+ return '<div class="labRow evoRow"><b>'+jewel(t.type,21,true)+'<span>'+outcome+'<small>'+caption+'</small></span></b><div>'+effect+'</div>'+tools+'</div>'
+}
+let labPage='up',labWave=1,catalogType=-1,skillType=-1,routeLayer='both';
 function openLab(page,message='',preserve=false){
  const old=dialog.open&&dialog.classList.contains('lab');
  if(!old||page!==labPage)labWave=waveView();
  labPage=page;
  const top=old&&preserve?$('labBody').scrollTop:0;
  const activeAction=preserve?document.activeElement?.dataset.action:'';
- const pages={up:word('研發','強化'),gems:word('分級配方','寶石合成'),slab:word('本批加工','石板配方'),intel:word('批次預報','波次情報'),budget:'費用試算',list:'追蹤 '+g.goals.length+'/3'};
- const tabs=Object.entries(pages).map(([id,title])=>btn('lab:'+id,'',title,id===page?'selected':'','aria-pressed="'+(id===page)+'"')).join('');
+ const pages={up:word('研發','強化'),gems:word('分級配方','寶石合成'),slab:word('本批加工','石板配方'),skills:word('品種','技能'),intel:word('預報','波次'),map:word('動線','地圖'),budget:'試算',list:'追蹤 '+g.goals.length+'/3'};
+ const chosen=page==='fusion'?'slab':page;
+ const tabs=Object.entries(pages).map(([id,title])=>btn('lab:'+id,'',title,id===chosen?'selected':'','aria-pressed="'+(id===chosen)+'"')).join('');
  const title=word('研發中心','升級規劃')+'<span>'+TD.maps[g.map].name+'</span>';
  const wallet='<div class="labWallet"><span>'+fundsLabel()+' <b>'+amount(g.cash)+'</b></span></div>';
- const body=page==='up'?upgrades():page==='gems'?gemsPage():page==='slab'?slabPage():page==='intel'?intelPage(labWave):page==='budget'?budgetPage():goalsPage();
- const footer=message||(!canEdit()?'目前僅供查閱，整備時可調整。':page==='intel'?'每 5 '+waveLabel()+'含'+word('專車。','首領。'):page==='slab'?word('限本批五筆，製作後會完成本批。','製作石板會用掉本波的保留機會。'):page==='gems'?'指定合成位置後，再確認要消耗的材料。':'追蹤只記錄目標，不自動執行。');
+ const body=({up:upgrades,gems:gemsPage,slab:slabPage,fusion:fusionPage,skills:skillPage,map:routePage,intel:()=>intelPage(labWave),budget:budgetPage,list:goalsPage})[page]();
+ const guide={fusion:word('另一格轉為封存，不會占用本批名額。','另一格保留為石牆，不會用掉本波保留機會。'),skills:word('進階加工從 Ⅳ 開放。','點選格號可查看已建寶石，進化後仍能繼續升階。'),map:'距離按相鄰兩格間的一步計算。',up:word('點選進階加工可保留等級並提升效率。','進化保留等級和擊退數，完成後仍可升階。')};
+ const footer=message||guide[page]||(!canEdit()?'目前僅供查閱，整備時可調整。':page==='intel'?'每 5 '+waveLabel()+'含'+word('專車。','首領。'):page==='slab'?word('限本批五筆，製作後會完成本批。','製作石板會用掉本波的保留機會。'):page==='gems'?'指定合成位置後，再確認要消耗的材料。':'追蹤只記錄目標，不自動執行。');
  const content='<div class="labHeader">'+tabs+wallet+'</div><div id="labBody">'+body+'</div><div class="labFoot"><span role="status">'+footer+'</span>'+btn('close','','返回'+word('工作表','地圖'))+'</div>';
  if(old)dialog.querySelector('section').innerHTML=content;
  else popup(title,content,'lab');
@@ -226,13 +246,34 @@ function openLab(page,message='',preserve=false){
  focus?.focus({preventScroll:true});$('labBody').scrollTop=top
 }
 function labAction([action,id]){
- if(['up','gems','slab','intel','budget','list'].includes(action))return openLab(action);
+ if(action==='evo'){
+  const t=g.towers.find(t=>key(t.x,t.y)===+id);
+  if(!t||t.type<8)return;
+  inspect(t);return openLab('up')
+ }
+ if(action==='skill'&&TD.types[+id]){
+  skillType=+id;return openLab('skills')
+ }
+ if(action==='recipe'&&Number.isInteger(+id)&&TD.types[+id]){
+  catalogType=+id;return openLab('gems')
+ }
+ if(action==='route'&&['ground','air','both'].includes(id)){
+  routeLayer=id;return openLab('map','',true)
+ }
+ if(action==='leg'&&Number.isInteger(+id)&&legs[+id]){
+  dialog.close();markedLeg=-1;goLeg(+id);return
+ }
+ if(['up','gems','slab','fusion','skills','map','intel','budget','list'].includes(action)){
+  if(action==='gems')catalogType=-1;
+  if(action==='skills')skillType=-1;
+  return openLab(action)
+ }
  if(action==='wave'){
   const n=Number(id);if(Number.isSafeInteger(n)&&n>0&&n<1000000)labWave=n;
   return openLab('intel','',true)
  }
- if(action==='locate'){
-  const r=g.rocks.find(p=>p.slab!=null&&key(p.x,p.y)===+id);
+ if(action==='locate'||action==='locateGem'){
+  const r=action==='locate'?g.rocks.find(p=>p.slab!=null&&key(p.x,p.y)===+id):g.towers.find(p=>key(p.x,p.y)===+id);
   if(!r)return;
   dialog.close();inspect(r);return
  }

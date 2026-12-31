@@ -9,18 +9,31 @@ const Gems=(()=>{
     [ 0, 7,45,43,5]
   ];
   const prices=[85,150,245,330,365];
-  // Parallel columns in each formula are the required species and exact grades.
-  // Each hybrid has its own early and advanced route.
+  // Keep the early/advanced IDs of the original eight lines stable for
+  // bookmarked recipes. The next five lines add repeats and four-piece cuts.
+  const series=(start,level,rows)=>rows.map(([needs,grades],i)=>({type:start+i,level,needs,grades}));
   const recipes=[
-    [[0,1,3],[1,1,1]], [[1,2,4],[1,2,1]],
-    [[2,3,5],[1,1,1]], [[3,4,6],[1,2,2]],
-    [[4,5,7],[1,2,1]], [[5,6,0],[1,1,1]],
-    [[6,7,1],[1,2,1]], [[7,0,2],[1,2,2]],
-    [[0,1,6],[4,3,2]], [[1,2,0],[3,4,3]],
-    [[2,7,5],[3,2,4]], [[3,5,6],[4,3,3]],
-    [[4,7,3],[4,3,2]], [[5,0,4],[3,4,3]],
-    [[6,1,7],[2,4,3]], [[7,2,0],[3,3,4]]
-  ].map(([needs,grades],i)=>({type:8+i%8,level:i<8?3:5,needs,grades}));
+    ...series(8,3,[
+      [[0,1,3],[1,1,1]], [[1,2,4],[1,2,1]],
+      [[2,3,7],[1,1,1]], [[3,6,4],[2,1,1]],
+      [[4,5,7],[1,2,2]], [[0,5,6],[2,1,1]],
+      [[6,1,3],[1,2,1]], [[7,0,2],[1,2,2]]
+    ]),
+    ...series(8,5,[
+      [[0,1,6],[4,3,2]], [[1,2,0],[3,4,3]],
+      [[2,3,7,5],[3,3,2,2]], [[3,6,4],[4,3,3]],
+      [[4,5,7],[4,3,2]], [[0,5,6],[4,3,2]],
+      [[6,1,2],[4,3,3]], [[7,0,2],[4,3,3]]
+    ]),
+    ...series(16,3,[
+      [[1,1,6],[1,2,1]], [[3,0,7],[1,1,2]], [[5,5,0],[1,1,1]],
+      [[6,4,5],[1,2,1]], [[2,3,5],[1,1,2]]
+    ]),
+    ...series(16,5,[
+      [[1,1,6,7],[3,4,2,2]], [[3,0,7,4],[3,4,3,2]], [[5,0,5,1],[3,4,3,2]],
+      [[6,4,5,2],[3,4,3,2]], [[2,3,3,5],[3,3,4,3]]
+    ])
+  ];
   const mutable=g=>g.phase==='build'||g.phase==='pick'||g.phase==='ready';
   const odds=g=>oddsTable[g.quality].slice();
   const qualityCost=g=>prices[g.quality]||0;
@@ -118,6 +131,7 @@ const Gems=(()=>{
       const offer={kind,type:anchor.type,level:anchor.level+gain,parts};
       const mastery=Math.max(...parts.map(p=>p.mastery||0));
       if(mastery)offer.mastery=mastery;
+      if(anchor.type>=8&&parts.some(p=>p.evolved===true))offer.evolved=true;
       out.push(offer);
     }
     if(anchor.level<6)for(const p of peers)merge('pair',1,p);
@@ -127,14 +141,28 @@ const Gems=(()=>{
           for(let c=b+1;c<peers.length;c++)merge('quad',2,peers[a],peers[b],peers[c]);
     }
     recipes.forEach(({type,level,needs,grades},recipeIndex)=>{
-      const chosen=needs.indexOf(anchor.type);
-      if(chosen<0||grades[chosen]!==anchor.level)return;
-      // Each formula has three distinct species. Require an exact match even
-      // for the anchor, so an expensive ingredient is never silently downgraded.
-      const [left,right]=needs.map((id,i)=>i===chosen?null:
-        pool.filter(p=>p.type===id&&p.level===grades[i])).filter(Boolean);
-      for(const a of left)for(const b of right)
-        out.push({type,level,parts:[anchor,a,b],kind:'recipe',recipeIndex});
+      const chosen=needs.findIndex((id,i)=>id===anchor.type&&grades[i]===anchor.level);
+      if(chosen<0)return;
+      // Exact grades make different slots disjoint. For equal slots require
+      // ascending pool indices to emit combinations, never permutations.
+      const parts=[anchor],indices=[];
+      function pick(i){
+        if(i===chosen)i++;
+        if(i===needs.length){
+          out.push({type,level,parts:parts.slice(),kind:'recipe',recipeIndex});
+          return;
+        }
+        let start=0;
+        for(let j=i-1;j>=0;j--){
+          if(j!==chosen&&needs[j]===needs[i]&&grades[j]===grades[i]){start=indices[j]+1;break}
+        }
+        for(let k=start;k<pool.length;k++){
+          const p=pool[k];
+          if(p.type!==needs[i]||p.level!==grades[i])continue;
+          indices[i]=k;parts.push(p);pick(i+1);parts.pop();
+        }
+      }
+      pick(0);
     });
     if(hand&&g.towers.includes(anchor)){
       // Group options which leave this round's pick intact ahead of those
@@ -155,6 +183,7 @@ const Gems=(()=>{
     const consume=new Set(valid.parts),draftPick=g.draft.some(p=>consume.has(p));
     const result=stone(anchor.x,anchor.y,valid);
     if(valid.mastery)result.mastery=valid.mastery;
+    if(valid.evolved)result.evolved=true;
     result.kills=valid.parts.reduce((n,t)=>n+t.kills,0);
     result.target=anchor.target;
     g.rocks.push(...g.towers.filter(t=>t!==anchor&&consume.has(t)).map(rock));

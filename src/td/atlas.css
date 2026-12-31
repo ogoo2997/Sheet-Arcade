@@ -1,0 +1,60 @@
+/* Keep the worksheet's native palette across the catalogue and route inspector. */
+body:not([data-mode=num]) .tile.evolved{outline:1px solid #ca8b24;outline-offset:-2px}
+.skillLink,.evoBtn{width:100%;padding:6px;margin-top:7px;font-size:12px;color:#146044;border-color:#bad5c6}
+.evoBtn,.evoRow{background:#fffaeb;color:#725112;border-color:#eddba7}
+.effectText{line-height:1.55;font-size:12px;margin:6px 0}
+.labHeader button{padding:11px 10px}
+.atlasTabs,.pairNeeds,.pairNeeds span,.pairRow b,.pairChoices button,.skillItem b,.skillLinks,.routeKey{display:flex;align-items:center;gap:7px}
+.atlasTabs,.skillLinks,.pairNeeds,.routeKey{flex-wrap:wrap}
+.atlasTabs{margin:0 0 12px;gap:5px}
+.atlasTabs strong{margin-left:auto;font-size:13px}
+.atlasTabs>span{flex:1;min-width:180px;color:#435c51;line-height:1.55;font-size:12px}
+.atlasTabs button,.skillLinks button,.pairRow button{font-size:12px;padding:6px 10px;border-color:#cad8cf;white-space:nowrap}
+.atlasTabs.recipes button{padding:4px 8px}
+.atlasTabs .on{color:white;background:#166749;border-color:#166749}
+.atlasTabs .drill,.skillLinks .drill{background:#ecf6ef;color:#0b6644}
+.pairRow,.skillItem{display:grid;grid-template-columns:minmax(129px,22%) 1fr auto;align-items:center;padding:13px 9px;border-bottom:1px solid #dae4de;font-size:13px;gap:10px}
+.pairRow small,.pairChoices small{display:block;margin-top:6px;color:#56685e;font-size:12px;line-height:1.45}
+.pairNeeds{font-size:12px;gap:6px;color:#636d68}
+.pairNeeds span{background:#f2f4f3;padding:4px 6px;border-radius:3px;gap:5px}
+.pairNeeds .owned{color:#11563c;background:#e2f3e7}
+.pairNeeds .stamp{height:18px;width:18px;font-size:11px}
+.pairChoices{display:grid;gap:6px}
+.pairChoices button{gap:12px;text-align:left;justify-content:flex-start;white-space:normal;border-color:#d5e2da;padding:12px}
+.pairChoices em{margin-left:auto;font-style:normal;flex-shrink:0;color:#136545;font-weight:600}
+.skillItem{grid-template-columns:minmax(0,1fr) auto;padding:9px;line-height:1.6}
+.skillLinks{max-width:152px;justify-content:flex-end}
+.skillBase,.skillNext{display:grid;grid-template-columns:minmax(140px,25%) 1fr;align-items:center;gap:12px}
+.skillNext{color:#815411;margin-top:7px;padding-top:7px;border-top:1px dashed #e7dfcb}
+.skillNext b{color:#815411}
+.routePanel{display:grid;grid-template-columns:1.75fr 1fr;gap:19px}
+.routeDiagram{width:100%;display:block}
+.routeKey{padding-top:9px;color:#617169;font-size:12px;justify-content:space-around}
+.routeKey span:nth-child(1){color:#157548;border-bottom:3px solid #228560}
+.routeKey span:nth-child(2){color:#214bac;border-bottom:2px dashed #326ddd}
+.routeTable{font-variant-numeric:tabular-nums}
+.routeTable>div,.routeTable>button{display:grid;grid-template-columns:1.2fr 1fr 1fr;width:100%;text-align:center;padding:9px 2px;font-size:13px;border:0;border-radius:0;border-bottom:1px solid #e0e7e3}
+.routeTable>div{color:#16573f;background:#ecf4ee}
+.routeTable button:hover{background:#e4f4eb}
+.routeTable b:last-child{color:#2258af}
+@media(max-width:760px){
+ .labHeader button{padding:9px 4px}
+ .labHeader{padding:0 8px}
+ .skillBase,.skillNext{grid-template-columns:120px 1fr;gap:4px}
+ .routePanel{gap:10px;grid-template-columns:1.5fr 1fr}
+ .pairRow{grid-template-columns:1fr auto;gap:6px}
+ .pairRow>div{grid-column:1/-1;grid-row:2}
+}
+@media(max-width:608px){
+ .labHeader{display:grid;grid-template-columns:repeat(4,1fr)}
+ .labHeader .labWallet{position:absolute;right:44px;top:9px;border:none;width:auto}
+ .labWallet span,.labWallet b{color:#fff}
+ .lab .dhead h2 span{display:none}
+ .skillItem{display:block;padding:10px 2px}
+ .skillBase,.skillNext,.routePanel{grid-template-columns:1fr}
+ .skillLinks{max-width:none;justify-content:flex-start}
+ .skillLinks:not(:empty){margin-top:6px}
+ .atlasTabs strong{margin-left:0}
+ .pairChoices button{gap:5px;font-size:12px;padding:8px}
+ .pairChoices .stamp{display:none}
+}

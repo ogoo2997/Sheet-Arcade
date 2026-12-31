@@ -1,0 +1,96 @@
+// The catalogue, preview and final confirmation use the same engine data.
+function atlasTab(action,label,on){
+ return btn(action,'',label,on?'on':'','aria-pressed="'+on+'"')
+}
+function recipeToolbar(){
+ const rows=TD.types.slice(8).map((_,i)=>atlasTab('lab:recipe:'+(i+8),towerName(i+8),catalogType===i+8));
+ return '<div class="atlasTabs recipes">'+atlasTab('lab:gems','全部 '+TD.recipes.length,catalogType<0)+rows.join('')+
+ (catalogType>=0?btn('lab:skill:'+catalogType,'',word('查規格','看技能'),'drill'):'')+'</div>'+
+ (catalogType>=0&&catalogType<8?headline('材料用途　·　'+towerName(catalogType),'僅顯示使用此材料的複合配方'):'')
+}
+function plateTabs(fused){
+ return '<div class="atlasTabs">'+atlasTab('lab:slab',word('本批加工','當波製作')+' '+Forge.patterns.length,!fused)+
+ atlasTab('lab:fusion',word('模組配對','二次合成')+' '+Forge.fusions.length,fused)+'</div>'
+}
+function fusionPage(){
+ const rows=Forge.fusions.map(({needs,slab},i)=>{
+  const result=Forge.slabs[slab],counts=needs.map(n=>g.rocks.filter(r=>r.slab===n).length);
+  const materials=needs.map((n,j)=>{
+   const s=Forge.slabs[n];
+   return '<span class="'+(counts[j]?'owned':'')+'">'+stamp(s)+slabName(s)+' × '+counts[j]+'</span>'
+  }).join(' + ');
+  const enough=counts.every(n=>n>0);
+  return '<div class="pairRow"><b>'+stamp(result)+slabName(result)+'</b><div><div class="pairNeeds">'+materials+'</div><small>'+
+   word(result.alias+'　·　'+slabEffect(result,1),result.desc)+'</small></div>'+
+   btn('link:pick:'+i,'',!enough?'材料不足':canEdit()?'選擇保留格':'僅供查閱',enough?'primary':'',disabled(!enough||!canEdit()))+'</div>'
+ }).join('');
+ const built=g.rocks.filter(r=>r.slab>=8);
+ return plateTabs(true)+'<p class="labHint">兩塊已製作的'+word('模組','石板')+'可以配對，取平均等級、無條件進位。自行指定保留格，兩格都繼續擋路，合計原有'+word('處理量','擊退數')+'。</p>'+
+ headline('二次合成','材料旁的數字為目前持有量')+rows+
+ (built.length?headline('已完成',built.length+' 個')+'<div class="slabIndex">'+built.map(r=>btn('lab:locate:'+key(r.x,r.y),'',stamp(Forge.slabs[r.slab])+pos(r)+'　'+slabTitle(r))).join('')+'</div>':'')
+}
+function fuseAction(action,id,k){
+ if(!canEdit())return;
+ const at=n=>g.rocks.find(r=>key(r.x,r.y)===+n&&Forge.engraved(r));
+ const list=(title,tip,rows)=>popup(title,'<div class="atlasTabs">'+btn('lab:fusion','left','返回配對表')+'</div><p class="labHint">'+tip+'</p><div class="pairChoices">'+rows.join('')+'</div>','wide labSelect');
+ if(action==='pick'){
+  const spec=Forge.fusions[+id];if(!spec)return;
+  const matches=g.rocks.filter(r=>spec.needs.includes(r.slab)&&Forge.fusionOptions(g,r).length);
+  if(!matches.length)return openLab('fusion');
+  return list('選擇保留格','成品「'+slabName(Forge.slabs[spec.slab])+'」會留在你指定的位置。下一步再選另一格。',matches.map(r=>
+   btn('link:from:'+key(r.x,r.y),'',stamp(Forge.slabs[r.slab])+'<strong>'+pos(r)+'</strong>'+slabTitle(r)+'<em>保留此格 ›</em>')))
+ }
+ const r=at(id);if(!r)return;
+ const options=Forge.fusionOptions(g,r);
+ if(action==='from'){
+  if(!options.length)return openLab('fusion');
+  return list('確認合成　·　保留 '+pos(r),slabTitle(r)+' 將留在 '+pos(r)+' 進行合成。下方選定的材料格會變回普通'+word('封存格','石牆')+'。',options.map(o=>{
+   const t=o.parts[1],pulse=Forge.pulse(o,waveView()),s=Forge.slabs[o.slab];
+   return btn('link:commit:'+id+':'+key(t.x,t.y),'',stamp(s)+'<span><b>'+slabTitle(o)+'</b><small>'+slabEffect(s,o.rank)+'　·　'+word('產量','脈衝')+' '+pulse.damage+' / '+pulse.delay+' 秒</small><small>消耗 '+pos(t)+'　'+slabTitle(t)+'</small></span><em>確認合成</em>')
+  }))
+ }
+ if(action!=='commit')return;
+ const t=at(k),offer=options.find(o=>o.parts[1]===t);
+ if(!offer)return;
+ const before=snapshot();
+ if(!Forge.fuse(g,r,offer))return;
+ g.memo=before;dialog.close();resetPointer();refresh();inspect(r);
+ toast(pos(r)+'　'+slabTitle(r)+'　·　'+pos(t)+' 已回復石牆')
+}
+function skillPage(){
+ const specific=skillType>=0, rows=TD.types.map((v,i)=>{
+  if(specific&&skillType!==i)return '';
+  const owned=g.towers.filter(t=>t.type===i);
+  const evo=v.evolution;
+  const links=owned.map(t=>btn((evo?'lab:evo:':'lab:locateGem:')+key(t.x,t.y),'',pos(t)+' '+rank(t.level)+(t.evolved?' ✓':''))).join('');
+  const details='<div class="skillBase"><b>'+jewel(i,24)+towerName(i)+'</b><div>'+word(descOf(i),v.skill)+'</div></div>'+
+   (evo?'<div class="skillNext"><b>'+jewel(i,24,true)+word('進階 '+towerName(i),evo.name)+'</b><div>'+word('保留原等級與處理量，提升作業效果。',evo.desc)+'</div></div>':'');
+  const recipe=btn('lab:recipe:'+i,'',evo?'查配方':'查用途','drill');
+  return '<article class="skillItem"><div>'+details+'</div><div class="skillLinks">'+recipe+links+'</div></article>'
+ });
+ const note=word('進階加工需達 Ⅳ，費用 '+Forge.evolutionPrice+'。點格號查閱已保留的項目。','特殊寶石達 Ⅳ 階可花 '+Forge.evolutionPrice+' 金進化。凍結和暈眩都受抗緩影響，觸發後有 1.5 秒免疫。');
+ return '<div class="atlasTabs">'+(specific?btn('lab:skills','left',word('所有品種','全部技能')):'')+'<span>'+note+'</span></div>'+
+ (specific?rows[skillType]:headline(word('基本品種','基礎寶石'),'8 種')+rows.slice(0,8).join('')+headline(word('複合品種','特殊寶石與進化'),(TD.types.length-8)+' 種')+rows.slice(8).join(''))
+}
+function routePage(){
+ const info=Route.inspect(g),m=TD.maps[g.map];
+ if(!info.valid)return '<p class="labHint">目前的路徑無法通過全部節點，請重新檢查地圖。</p>';
+ const unit=12,dx=TD.W*unit,dy=TD.H*unit,c=n=>n*unit+unit/2;
+ const marker=i=>i===0?'起':i===m.stops.length-1?'終':String(i);
+ const cells=(list,color)=>list.map(t=>'<rect x="'+(c(t.x)-5)+'" y="'+(c(t.y)-5)+'" width="10" height="10" rx="1" fill="'+color+'"/>').join('');
+ const line=(path,attrs)=>'<polyline points="'+path.map(([x,y])=>c(x)+','+c(y)).join(' ')+'" fill="none" stroke-linejoin="round" '+attrs+'/>';
+ const pins=m.stops.map(([x,y],i)=>'<g transform="translate('+c(x)+' '+c(y)+')"><circle r="8" fill="'+(i===0?'#166947':i===m.stops.length-1?'#aa5122':'#263f47')+'" stroke="white"/><text y="3.5" font-size="10" font-weight="bold" text-anchor="middle" fill="white">'+marker(i)+'</text></g>').join('');
+ const diagram='<svg class="routeDiagram" role="img" aria-label="'+m.name+'　'+(m.stops.length-2)+' 個中繼點" viewBox="-4 -4 '+(dx+8)+' '+(dy+8)+'">'+
+  '<defs><pattern id="atlasGrid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12V0H12" fill="none" stroke="#d2ded9" stroke-width="1"/></pattern></defs>'+
+  '<rect width="'+dx+'" height="'+dy+'" fill="url(#atlasGrid)" stroke="#d2ded9"/>'+
+  cells(g.rocks,'#9daaa6')+cells(g.towers,'#385460')+cells(g.draft,'#d79339')+
+  (routeLayer!=='air'?line(g.path,'stroke="#228560" stroke-width="5"'):'')+
+  (routeLayer!=='ground'?line(m.path,'stroke="#326ddd" stroke-width="2.5" stroke-dasharray="6 4"'):'')+pins+'</svg>';
+ const controls=[['both','疊合'],['ground','地面'],['air',word('空運','飛行')]].map(([id,label])=>atlasTab('lab:route:'+id,label,routeLayer===id)).join('');
+ const table='<div class="routeTable"><div><b>區段</b><b>地面</b><b>'+word('空運','飛行')+'</b></div>'+info.legs.map((s,i)=>
+  btn('lab:leg:'+i,'','<span>'+marker(s.from)+' → '+marker(s.to)+'</span><span>'+s.ground+'</span><span>'+s.air+'</span>','','title="'+coord(...m.stops[s.from])+' → '+coord(...m.stops[s.to])+'"')).join('')+
+  '<div><b>總步數</b><b>'+info.ground+'</b><b>'+info.air+'</b></div></div>';
+ return '<div class="atlasTabs">'+controls+'<strong>'+TD.W+' × '+TD.H+'　·　中繼 '+(m.stops.length-2)+'　·　全線暢通</strong></div>'+
+  '<div class="routePanel"><div>'+diagram+'<div class="routeKey"><span>地面實線</span><span>'+word('空運','飛行')+'虛線</span><span>占用 '+info.blocked+' 格</span><span>重走 '+info.revisited+' 步</span></div></div><div>'+
+  table+'<p class="labHint">點選區段，回到主圖查看本'+word('批','波')+'的'+(TD.air(waveView())?word('空運','飛行'):'地面')+'動線。</p></div></div>'
+}

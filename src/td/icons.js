@@ -23,21 +23,22 @@ const paths={
 };
 const icon=(id,size=17)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(id==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(id==='pause'?3:1.7)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[id]||paths.table)+'"/></svg>';
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const tints=['#c23849','#2360bb','#137755','#b4740a','#7942ad','#47648e','#007e99','#9a507d','#b43d73','#00866a','#b77c0e','#6a4db8','#1574bc','#b44724','#007e94','#813379'];
-const cuts=['#ec4660','#3484e9','#13aa76','#f5b126','#a55ae7','#95accc','#20bcd1','#dc84af','#ef659d','#24be92','#ffb635','#8965ed','#3894ff','#f67239','#22bec9','#b842aa'];
-const labels=['整批處理','延緩流速','持續處理','連鎖反應','空運加成','快速單件','加強後續處理','周邊加速','整批延緩','持續降速','多線處理','連鎖強化','空運加速','重件分揀','降速增效','持續增效'];
-const codes=['紅','藍','翠','黃','紫','鑽','海','蛋','銀','玉','孔','晶','貓','星','彩','血'];
+const tints=['#c23849','#2360bb','#137755','#b4740a','#7942ad','#47648e','#007e99','#9a507d','#b43d73','#00866a','#b77c0e','#6a4db8','#1574bc','#b44724','#007e94','#813379','#343756','#aa5611','#ae1a4c','#376b9d','#166959'];
+const cuts=['#ec4660','#3484e9','#13aa76','#f5b126','#a55ae7','#95accc','#20bcd1','#dc84af','#ef659d','#24be92','#ffb635','#8965ed','#3894ff','#f67239','#22bec9','#b842aa','#55588b','#ed962d','#e22658','#7daedc','#15b794'];
+const labels=['整批處理','延緩流速','持續處理','連鎖反應','空運加成','快速單件','加強後續處理','周邊加速','整批延緩','持續降速','多線處理','連鎖強化','空運加速','重件分揀','降速增效','持續增效','短時停滯','標示重點','高額處理','保價抵銷','快速分流'];
+const codes=['紅','藍','翠','黃','紫','鑽','海','蛋','銀','玉','孔','晶','貓','星','彩','血','墨','珀','緋','月','碧'];
 const gemLetters=['R','S','E','T','A','D','Q','O'];
 const gradeNames=['','碎裂','瑕疵','普通','無瑕','完美','巨型'];
 const difficultyNames=['輕量','標準','高負載'];
 const rank=n=>['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ'][n]||'';
-const tag=(t)=>towerName(t.type)+' '+rank(t.level)+(t.mastery?' +'+t.mastery:'');
+const titleOf=t=>t.evolved?word(towerName(t.type)+'・進階',TD.types[t.type].evolution?.name||towerName(t.type)):towerName(t.type);
+const tag=(t)=>titleOf(t)+' '+rank(t.level)+(t.mastery?' +'+t.mastery:'');
 // The compact labels keep recipe rows and inventory cells readable.
 function gemTitle(t){
  if(!isPlay()||t.type>=8)return tag(t);
  return gradeNames[t.level]+(t.level===6?'':'的')+towerName(t.type)+'　'+gemLetters[t.type]+t.level+(t.mastery?' +'+t.mastery:'')
 }
-function jewel(i,size=24){
+function jewel(i,size=24,evolved=false){
  if(deep())return '<i class="colorchip" style="background:'+tints[i]+'"></i>';
  const shape=i>=8?[[12,1],[18,4],[23,10],[20,18],[12,23],[4,18],[1,10],[6,4]]:[
  [[12,1],[22,9],[19,17],[12,23],[5,17],[2,9]],
@@ -56,7 +57,8 @@ function jewel(i,size=24){
   svg+='<polygon fill="'+(d<33?'white':'#061835')+'" opacity="'+(d<33?.55-(d-14)/70:.10+(d-30)/90)+'" points="'+[p,shape[k],center[k],center[j]].join(' ')+'"/>'
  });
  svg+='<polygon fill="'+cuts[i]+'" points="'+center.join(' ')+'"/><path fill="#fff" opacity=".32" d="M'+center[0]+' L'+center[1]+' 12,12 '+center[center.length-1]+'Z"/><polygon fill="none" stroke="'+tints[i]+'" stroke-width=".65" points="'+shape.join(' ')+'"/>';
- if(i>=8)svg+='<path fill="#fff5d2" d="M12 3L14 9 20 11 14 14 12 20 10 14 4 11 10 9Z"/>';
+ if(evolved)svg+='<path d="M4 7L12 3L20 7L20 16L12 21L4 16Z" fill="none" stroke="#ffdb6a" stroke-width="2"/><path d="M12 4L14 10L19 12L14 14L12 20L10 14L5 12L10 10Z" fill="#fff8c5"/>';
+ else if(i>=8)svg+='<path fill="#fff5d2" d="M12 3L14 9 20 11 14 14 12 20 10 14 4 11 10 9Z"/>';
  return svg+'</svg>'
 }
-function badge(i,size=22){return '<span class="badge" style="background:'+cuts[i]+'15">'+jewel(i,size)+'</span>'}
+function badge(i,size=22,evolved=false){return '<span class="badge" style="background:'+cuts[i]+'15">'+jewel(i,size,evolved)+'</span>'}

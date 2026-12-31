@@ -6,6 +6,7 @@ const Route=(()=>{
   {name:'南區保稅倉',stops:[[0,20],[30,20],[30,5],[12,5],[12,26],[24,26],[24,11],[6,11],[6,30]]}
  ];
  const key=(x,y)=>y*W+x;
+ const inside=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<W&&y<H;
  const adjacency=Array.from({length:N},(_,i)=>{
   const x=i%W,y=Math.floor(i/W),nb=[];
   if(x<W-1)nb.push(i+1);
@@ -16,11 +17,19 @@ const Route=(()=>{
  });
  const free=new Uint8Array(N),queue=new Int16Array(N),cost=new Int16Array(N);
  function find(g,x,y){
+  if(!Number.isInteger(g?.map)||!maps[g.map])return null;
   const points=maps[g.map].stops;
   free.fill(1);
-  for(const list of [g.towers,g.draft,g.rocks])for(const t of list)free[key(t.x,t.y)]=0;
+  // Validate coordinates before flattening. Otherwise (W, y) aliases (0, y+1).
+  for(const list of [g.towers,g.draft,g.rocks]){
+   if(!Array.isArray(list))return null;
+   for(const t of list){
+    if(!t||!inside(t.x,t.y)||!free[key(t.x,t.y)])return null;
+    free[key(t.x,t.y)]=0
+   }
+  }
   if(x!==undefined||y!==undefined){
-   if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=W||y<0||y>=H||!free[key(x,y)])return null;
+   if(!inside(x,y)||!free[key(x,y)])return null;
    free[key(x,y)]=0;
   }
   const ids=points.map(p=>key(p[0],p[1]));
@@ -47,5 +56,45 @@ const Route=(()=>{
   return path
  }
  maps.forEach((m,map)=>{m.path=find({map,towers:[],rocks:[],draft:[]})});
- return {W,H,maps,find}
+ // Only the next stop advances the route. A detour can cross a later stop
+ // (including the exit) before that stop is due, or retrace an earlier leg.
+ function segments(map,path){
+  const stops=maps[map].stops,result=[];
+  let start=0;
+  for(let j=1;j<stops.length;j++){
+   const [x,y]=stops[j];
+   let end=start+1;
+   while(end<path.length&&(path[end][0]!==x||path[end][1]!==y))end++;
+   if(end>=path.length)return [];
+   result.push(path.slice(start,end+1));start=end
+  }
+  return start===path.length-1?result:[]
+ }
+ function inspect(g){
+  const report={valid:false,ground:0,air:0,unique:0,revisited:0,blocked:0,open:0,legs:[]};
+  const m=maps[g?.map];
+  if(!m||!Number.isInteger(g.map))return report;
+  const occupied=new Set();
+  for(const list of [g.towers,g.draft,g.rocks]){
+   if(!Array.isArray(list))return report;
+   for(const t of list)if(t&&inside(t.x,t.y))occupied.add(key(t.x,t.y))
+  }
+  report.blocked=occupied.size;
+  for(const [x,y] of m.stops)occupied.add(key(x,y));
+  report.open=N-occupied.size;
+  report.air=m.path.length-1;
+  const path=find(g);
+  if(!path)return report;
+  const ground=segments(g.map,path),air=segments(g.map,m.path);
+  if(!ground.length||ground.length!==air.length)return report;
+  report.ground=path.length-1;
+  report.unique=new Set(path.map(([x,y])=>key(x,y))).size;
+  report.revisited=path.length-report.unique;
+  report.legs=ground.map((leg,i)=>({from:i,to:i+1,ground:leg.length-1,air:air[i].length-1}));
+  // A saved route, if present, must agree with the one currently traversable.
+  report.valid=g.path===undefined||(Array.isArray(g.path)&&g.path.length===path.length&&
+   path.every(([x,y],i)=>g.path[i]?.[0]===x&&g.path[i]?.[1]===y));
+  return report
+ }
+ return {W,H,maps,find,segments,inspect}
 })();

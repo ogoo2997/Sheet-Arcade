@@ -165,32 +165,48 @@ test('Pairs use matching tiers, respect cap, and reject stale or altered options
   assert.equal(g.rocks.length,4);routeTest(g);
   same(g,()=>Gems.combine(g,a,offers[0]));
 });
-test('Every fusion supports any draft anchor and permanent ingredients, duplicates handled individually',()=>{
-  assert.equal(Gems.recipes.length,16);
-  for(const {needs,grades,type,level} of Gems.recipes)for(const which of [0,1,2]){
+test('All 26 recipes accept each draft anchor with exact permanent ingredients',()=>{
+  assert.equal(Gems.recipes.length,26);
+  const signature=r=>r.needs.map((id,i)=>id+':'+r.grades[i]).sort().join(',');
+  assert.equal(new Set(Gems.recipes.map(signature)).size,Gems.recipes.length);
+  for(let type=8;type<21;type++)assert.deepEqual(Gems.recipes.filter(r=>r.type===type).map(r=>r.level),[3,5]);
+  for(const [index,{needs,grades,type,level}] of Gems.recipes.entries())for(const which of needs.keys()){
     const g=make();
-    const [a,b,c]=[needs[which],needs[(which+1)%3],needs[(which+2)%3]];
-    const [la,lb,lc]=[grades[which],grades[(which+1)%3],grades[(which+2)%3]];
-    g.towers=[stone(7,0,b,lb),stone(8,0,c,lc),stone(9,0,c,lc)];
+    g.towers=needs.map((id,i)=>stone(7+i,0,id,grades[i]));
+    const base=g.towers.splice(which,1)[0];base.x=3;
     placeAll(g);
-    g.draft=Array.from({length:5},(_,i)=>stone(i+1,0,a,la));
-    const base=g.draft[2];
-    assert.equal(Gems.options(g,g.towers[0]).filter(x=>x.type===type).length,10);
-    const choices=Gems.options(g,base).filter(x=>x.type===type);
-    assert.equal(choices.length,2);
+    g.draft=Array.from({length:5},(_,i)=>i===2?base:stone(i+1,0,0,5));
+    const choices=Gems.options(g,base).filter(x=>x.recipeIndex===index);
+    assert.equal(choices.length,1);
     assert.equal(choices[0].level,level);
-    assert.equal(Gems.recipes[choices[0].recipeIndex].type,type);
+    assert.equal(choices[0].parts.length,needs.length);
+    assert.equal(new Set(choices[0].parts).size,needs.length);
     // A higher grade is not a substitute until explicitly cut down.
     base.level++;
-    assert(!Gems.options(g,base).some(x=>x.type===type));
+    assert(!Gems.options(g,base).some(x=>x.recipeIndex===index));
     same(g,()=>Gems.combine(g,base,choices[0]));
     assert(Gems.downgrade(g,base));
-    assert.equal(g.draws[2].level,la);
+    assert.equal(g.draws[2].level,grades[which]);
     assert(Gems.combine(g,base,choices[0]));
-    assert.equal(g.phase,'ready');assert.equal(g.towers.length,2);assert.equal(g.rocks.length,6);
-    assert.deepEqual(g.towers.find(x=>x.type===type),stone(3,0,type,level));
-    assert(g.towers.some(x=>x.x===9));routeTest(g);
+    assert.equal(g.phase,'ready');assert.equal(g.rocks.length,needs.length+3);
+    assert.deepEqual(g.towers,[stone(3,0,type,level)]);routeTest(g);
   }
+});
+test('Each distinct physical set is selectable once, even with nonadjacent identical ingredients',()=>{
+  const g=make();
+  const [a,b,c,d]=[0,1,2,3].map(i=>stone(i+1,0,5,3));
+  const ruby=stone(5,0,0,4),sapphire=stone(6,0,1,2);
+  g.towers=[a,b,c,d,ruby,sapphire];
+  const offers=t=>Gems.options(g,t).filter(o=>o.recipeIndex===23);
+  assert.equal(offers(a).length,3);
+  const all=offers(ruby);
+  assert.equal(all.length,6);
+  assert.equal(new Set(all.map(o=>o.parts.map(t=>t.x).sort().join(','))).size,6);
+  const wanted=all.find(o=>o.parts.includes(b)&&o.parts.includes(d));
+  same(g,()=>Gems.combine(g,ruby,{...wanted,parts:[ruby,b,b,sapphire]}));
+  g.path=Route.find(g);
+  assert(Gems.combine(g,ruby,wanted));
+  assert.deepEqual(g.towers,[a,c,stone(5,0,18,5)]);routeTest(g);
 });
 test('Permanent synthesis does not consume the pending pick, and all modifications freeze during combat',()=>{
   const g=make();
