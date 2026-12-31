@@ -1,0 +1,48 @@
+name: Publish offline HTML
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - .github/workflows/offline-html.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: offline-html
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Attach the committed HTML to a release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="offline-${GITHUB_SHA:0:12}"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GH_REPO/contents/index.html?ref=$GITHUB_SHA" > index.html
+          grep -qi '^<!doctype html>' index.html
+          # A delayed job must never replace a more recent download.
+          current=$(gh api "repos/$GH_REPO/contents/index.html?ref=main" --jq .sha)
+          if [[ "$(git hash-object index.html)" != "$current" ]]; then
+            echo "A newer index.html is already on main."
+            exit 0
+          fi
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" index.html --target "$GITHUB_SHA" --latest \
+              --title "Sheet Arcade · 離線版 ${GITHUB_SHA:0:7}" \
+              --notes "下載 index.html，以瀏覽器開啟即可離線使用。更新時請沿用原本的檔名與位置。"
+          fi
+          gh release download "$tag" --pattern index.html --dir verify
+          cmp index.html verify/index.html
+          sha256sum index.html
