@@ -9,11 +9,11 @@ const file = path.join(__dirname, 'index.html');
 const td = name => read('td/' + name);
 const concat = names => names.map(td).join('\n');
 const script = "'use strict';\n" + concat([
-  'path.js', 'gems.js', 'engine.js', 'report.js', 'icons.js',
-  'app.js', 'board.js', 'panels.js', 'viewport.js', 'actions.js'
+  'path.js', 'gems.js', 'forge.js', 'engine.js', 'report.js', 'icons.js',
+  'app.js', 'board.js', 'panels.js', 'viewport.js', 'progress.js', 'actions.js'
 ]);
 new vm.Script(script);
-const style = concat(['style.css', 'report.css', 'gems.css', 'wide.css']);
+const style = concat(['style.css', 'report.css', 'gems.css', 'wide.css', 'progress.css']);
 const widget = td('shell.html')
   .replace('/*STYLE*/', () => style)
   .replace('/*SCRIPT*/', () => script);

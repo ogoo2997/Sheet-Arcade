@@ -24,9 +24,13 @@ function renderGrid(){
    content=s===0?'入':s===stops.length-1?'出':'<span>'+two(s)+'</span>'
   }else if(t&&t.type!=null){
    const draft=isDraft(t);
-   cl+=draft?' sample':' made';if(t.type>=8)cl+=' special';
+   cl+=draft?' sample':' made';if(t.mastery)cl+=' refined';if(t.type>=8)cl+=' special';
    styleText='--color:'+tints[t.type]+';--tint:'+cuts[t.type]+';';desc=(draft?'樣品 ':'成品 ')+tag(t);
-   content=deep()?two(t.type+1)+t.level:'<span class="stonecell">'+(isPlay()?jewel(t.type,23):'<i class="seedDot"></i>'+codes[t.type])+'<small>'+t.level+'</small></span>'
+   content=deep()?two(t.type+1)+t.level:'<span class="stonecell">'+(isPlay()?jewel(t.type,23):'<i class="seedDot"></i>'+codes[t.type])+'<small>'+(t.mastery?'+'+t.mastery:t.level)+'</small></span>'
+  }else if(t?.slab!=null){
+   const s=Forge.slabs[t.slab];cl+=' stone engraved';desc=slabTitle(t);
+   styleText='--hue:'+s.color+';';
+   content=deep()?'8'+t.slab+t.rank:'<span>'+word(s.alias[0],s.code)+'</span><i style="width:'+t.rank*30+'%"></i>'
   }else if(t){
    cl+=' stone';desc='原石';content=deep()?'0':isPlay()?'<svg viewBox="0 0 28 24" width="24" height="21"><path d="M1 16L5 7 15 2 23 7 27 16 22 21 5 21Z" fill="#879294"/><path fill="#bac2bf" d="M5 7 15 2 23 7 15 11Z"/><path fill="#a5b0ad" d="M1 16 5 7 15 11 9 17Z"/><path fill="#64737a" d="M9 17 26 15 22 21 5 21Z"/></svg>':'<span>封</span>'
   }else if(seg&&opts.flow){
@@ -58,9 +62,10 @@ function formula(){
  if(p){
   const {x,y}=p,t=anyAt(x,y);
   if(t?.type!=null){
-   const f=TD.stats(t.type,t.level);
-   value=tag(t)+'　｜　'+descOf(t.type)+'　｜　'+word('處理量','傷害')+' '+f.damage+'　'+word('範圍','射程')+' '+f.range+' 格　間隔 '+f.delay+' 秒'
-  }else if(t)value=word('封存格，點選可拆除。','石牆可改變地面路線，整備期間可拆除。');
+   const f=towerStats(t);
+   value=tag(t)+'　｜　'+descOf(t.type)+'　｜　'+word('處理量','傷害')+' '+f.damage+'　'+word('範圍','射程')+' '+fixed(f.range)+' 格　間隔 '+fixed(f.delay,3)+' 秒'
+  }else if(t?.slab!=null)value=slabTitle(t)+'　｜　'+slabEffect(Forge.slabs[t.slab],t.rank);
+  else if(t)value=word('封存格，點選可加工或拆除。','石牆可改變地面路線，整備期間可刻製石板或拆除。');
   else if(stopAt(x,y)>=0)value='固定節點，必須保持暢通。';
   if(deep())value='=SUMIF(取樣清單!B:B,"'+coord(x,y)+'",取樣清單!F:F)'
  }
@@ -98,8 +103,8 @@ function rangePaint(){
   ctx.restore()
  }
  const t=hover&&anyAt(hover.x,hover.y)||selection;
- if(t?.type==null)return;
- const r=TD.stats(t.type,t.level).range,col=tints[t.type];
+ if(t?.type==null&&t?.slab==null)return;
+ const s=Forge.slabs[t.slab],r=s?s.ranges[t.rank-1]:TD.effective(g,t).range,col=s?s.color:tints[t.type];
  ctx.save();ctx.beginPath();ctx.ellipse(X(t.x),Y(t.y),r*cw,r*ch,0,0,Math.PI*2);
  ctx.fillStyle=col+'0e';ctx.fill();ctx.setLineDash([5,4]);ctx.strokeStyle=col+'a6';ctx.lineWidth=1.3;ctx.stroke();
  ctx.restore()
@@ -137,14 +142,15 @@ function paint(){
   last.push({x,y});
   if(deep()){
    const xx=Math.round(e.x)*cw,yy=Math.round(e.y)*ch;
-   rect(xx+1,yy+1,cw-2,ch-2,0,'#fff1d5');ctx.fillStyle='#9e5112';ctx.font='600 13px Calibri,Arial';ctx.fillText(Math.ceil(e.hp),xx+cw/2,yy+ch/2,cw-2);
+   rect(xx+1,yy+1,cw-2,ch-2,0,'#fff1d5');ctx.fillStyle='#9e5112';ctx.font='600 13px Calibri,Arial';ctx.fillText(Math.ceil(e.hp+(e.shield||0)),xx+cw/2,yy+ch/2,cw-2);
    continue
   }
-  const color=e.slow>0?'#006c86':['#9c5e1b','#c74033','#475670','#97631f','#8c304c'][e.type];
-  const fill=e.slow>0?'#ccf5fb':['#fff4cc','#ffe5da','#e6ecfa','#fff8e1','#ffe1eb'][e.type];
-  const label=TD.air(g.wave)?word('空','翼'):isPlay()?['兵','快','甲','群','王'][e.type]:['普','急','重','小',cw<30?'專':'專車'][e.type];
+  const color=e.slow>0||e.fieldSlow>0?'#006c86':['#9c5e1b','#c74033','#475670','#97631f','#8c304c','#2866ad','#298254','#7842a6'][e.type];
+  const fill=e.slow>0||e.fieldSlow>0?'#ccf5fb':['#fff4cc','#ffe5da','#e6ecfa','#fff8e1','#ffe1eb','#dcecff','#dcf6de','#eedaff'][e.type];
+  const label=TD.air(g.wave)&&e.type===0?word('空','翼'):isPlay()?['兵','快','甲','群','王','盾','生','突'][e.type]:['普','急','重','小',cw<30?'專':'專車','保','回','限'][e.type];
   rect(x-w/2,y-h/2,w,h,isPlay()?5:3,isPlay()?color:fill,color);
   ctx.fillStyle=isPlay()?'white':color;ctx.font='bold '+Math.round(Math.min(h*.64,14,w*(label.length===2?.43:.8)))+'px "Microsoft JhengHei",sans-serif';ctx.fillText(label,x,y-1);
+  if(e.shield>0)rect(x-w/2+1,y-h/2-1,(w-2)*e.shield/e.maxShield,2.5,0,'#44baff');
   rect(x-w/2+1,y+h/2-2,w-2,2.7,0,'#e1dcd4');
   rect(x-w/2+1,y+h/2-2,(w-2)*ratio,2.7,0,ratio>.55?'#269570':ratio>.25?'#e09220':'#db503f')
  }

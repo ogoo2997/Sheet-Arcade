@@ -40,7 +40,7 @@ function drawMini(){
   drawPath(currentPath(),TD.air(waveView())?'#6297bd':'#84bfa3',7);
   if(markedLeg>=0&&legs[markedLeg])drawPath(legs[markedLeg],'#0a6545',9)
  }
- for(const p of g.rocks)dot(p.x,p.y,8,'#a6b1ac');
+ for(const p of g.rocks)dot(p.x,p.y,8,deep()||p.slab==null?'#a6b1ac':Forge.slabs[p.slab].color);
  for(const p of [...g.towers,...g.draft])dot(p.x,p.y,11,deep()?'#50665b':tints[p.type]);
  for(const [x,y] of TD.maps[g.map].stops)dot(x,y,14,'#155940');
  for(const e of g.enemies)dot(e.x,e.y,12,'#bd6232');

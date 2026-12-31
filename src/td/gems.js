@@ -102,8 +102,13 @@ const Gems=(()=>{
       const parts=[anchor];
       function match(i,floor){
         if(i===needs.length){
-          const level=Math.round(parts.reduce((v,p)=>v+p.level,0)/parts.length);
-          out.push({type:recipe.type,level,parts:parts.slice(),kind:'recipe'});
+          // A mastered ingredient carries its highest refinement into the
+          // hybrid. Unrefined recipes still use their usual average tier.
+          const mastery=Math.max(...parts.map(p=>p.mastery||0));
+          const level=mastery?5:Math.round(parts.reduce((v,p)=>v+p.level,0)/parts.length);
+          const offer={type:recipe.type,level,parts:parts.slice(),kind:'recipe'};
+          if(mastery)offer.mastery=mastery;
+          out.push(offer);
           return;
         }
         for(let j=floor;j<pool.length;j++){
@@ -127,6 +132,7 @@ const Gems=(()=>{
     if(!valid)return false;
     const consume=new Set(valid.parts),draftPick=g.draft.includes(anchor);
     const result=stone(anchor.x,anchor.y,valid);
+    if(valid.mastery)result.mastery=valid.mastery;
     result.kills=valid.parts.reduce((n,t)=>n+t.kills,0);
     result.target=anchor.target;
     g.towers=g.towers.filter(t=>!consume.has(t));
@@ -143,6 +149,7 @@ const Gems=(()=>{
   function remove(g,x,y){
     if(!mutable(g))return false;
     const at=t=>t.x===x&&t.y===y;
+    if(g.rocks.some(r=>at(r)&&r.slab!=null))return false;
     const field=g.rocks.some(at)?'rocks':g.towers.some(at)?'towers':null;
     if(!field)return false;
     const next=g[field].filter(t=>!at(t)),path=Route.find({...g,[field]:next});

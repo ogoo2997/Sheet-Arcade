@@ -33,7 +33,7 @@ function validSheet(z){
  if(!Array.isArray(z.draft)||!Array.isArray(z.rocks)||!Array.isArray(z.draws)||!Number.isInteger(z.quality)||z.quality<0||z.quality>5)return false;
  if(!z.towers.concat(z.draft).every(t=>Number.isInteger(t.type)&&TD.types[t.type]&&Number.isInteger(t.level)&&t.level>=1&&t.level<=5))return false;
  const path=Route.find(z);if(!path)return false;
- z.path=path;return true
+ z.path=path;Forge.init(z);return true
 }
 const sameCell=(t,x,y)=>!!t&&t.x===x&&t.y===y;
 const lookup=(list,x,y)=>list.find(t=>sameCell(t,x,y));
@@ -44,7 +44,7 @@ const active=()=>!sleeping&&g.phase==='running'&&!paused&&!cover&&!dialog.open;
 const isPlay=()=>style===2,deep=()=>style===1;
 const word=(a,b)=>isPlay()?b:a;
 const towerName=i=>deep()?'規格 '+two(i+1):TD.types[i].name;
-const unitName=i=>isPlay()?trueEnemy[i]:TD.units[i].name;
+const unitName=i=>isPlay()?TD.units[i].title:TD.units[i].name;
 const canEdit=()=>['build','pick','ready'].includes(g.phase);
 const waveView=()=>canEdit()?g.wave+1:g.wave;
 const canUndo=()=>canEdit()&&(g.memo||g.draft.length>0);
@@ -68,13 +68,15 @@ function snapshot(){
  return JSON.parse(JSON.stringify(current))
 }
 function restore(state,records){
- g=book.sheets[g.map]={...state,records};
+ g=book.sheets[g.map]={...state,records};Forge.init(g);
  paused=false;lag=0;effects=[];resetPointer();refresh()
 }
 function undo(){
  if(!canUndo())return;
  if(g.memo){
-  const previous=g.memo;restore(previous,g.records);toast('已復原上一步');return
+  const previous=g.memo;
+  if(previous.phase==='ready'&&g.prePick)previous.prePick=g.prePick;
+  restore(previous,g.records);toast('已復原上一步');return
  }
  if(TD.undo(g)){resetPointer();refresh();toast('已收回最後一格，重新放置會保留原來的品種與等級。')}
 }
@@ -112,11 +114,12 @@ function commitGem(option=null){
 function removeItem(){
  if(!canEdit()||!selection)return;
  const before=snapshot();
- if(!TD.remove(g,selection.x,selection.y))return;
+ if(selection.slab!=null||!TD.remove(g,selection.x,selection.y))return;
  g.memo=before;resetPointer();refresh();toast('已拆除，動線已重新計算。',1200)
 }
 function removeConfirm(){
  if(!canEdit()||!selection)return;
+ if(selection.slab!=null)return openLab('slab');
  if(g.rocks.includes(selection))return removeItem();
  if(g.towers.includes(selection)){
   if(g.phase==='ready'&&g.towers.length===1)return toast('開始批次前至少要保留一顆成品。');
@@ -152,11 +155,11 @@ function batch(){
 }
 function finishWave(){
  const ended=['lost','win'].includes(g.phase);
- g.records.push({n:g.wave,k:g.roundKills,l:g.roundLeaks,b:g.bonus,gain:g.income,life:g.lives,money:g.cash});
+ g.records.push({n:g.wave,k:g.roundKills,l:g.roundLeaks,b:g.bonus,gain:g.income,shards:g.phase==='lost'?0:g.shardGain,life:g.lives,money:g.cash});
  if(g.phase!=='lost'){book.best[g.map]=Math.max(book.best[g.map],g.wave);delete g.retry}
  resetPointer();paused=false;lag=0;
- if(!ended)toast('第 '+two(g.wave)+' 批完成　收入 +'+(g.income+g.bonus)+'　·　下一批可取樣 5 格',2400);
- refresh();if(ended)resultBox()
+ if(!ended)toast('第 '+two(g.wave)+word(' 批',' 波')+'完成　收入 +'+(g.income+g.bonus)+'　·　'+word('餘料','碎片')+' +'+g.shardGain,2600);
+ refresh();if(ended)resultBox();else if(g.wave===40)eliteBox()
 }
 function retryWave(){
  if(g.phase!=='lost'||!g.retry)return;
@@ -189,6 +192,7 @@ function toggleCover(to=!cover){
 }
 function refresh(store=true){
  document.body.dataset.mode=cover?'report':['lite','num','td'][style];
+ if(!cover)cleanGoals();
  if(store)save();
  chromeUI();syncZoom();
  if(cover){reportUpdate();return}

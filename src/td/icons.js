@@ -27,9 +27,9 @@ const tints=['#c23849','#2360bb','#137755','#b4740a','#7942ad','#47648e','#007e9
 const cuts=['#ec4660','#3484e9','#13aa76','#f5b126','#a55ae7','#95accc','#20bcd1','#dc84af','#ef659d','#24be92','#ffb635','#8965ed','#3894ff','#f67239','#22bec9','#b842aa'];
 const labels=['整批處理','延緩流速','持續處理','連鎖反應','空運加成','快速單件','加強後續處理','周邊加速','整批延緩','持續降速','多線處理','連鎖強化','空運加速','重件分揀','降速增效','持續增效'];
 const codes=['紅','藍','綠','黃','紫','鑽','海','蛋','焰','翠','蜂','雷','星','隕','汐','蝕'];
-const trueEnemy=['步兵','疾行兵','裝甲兵','蜂群','首領'],difficultyNames=['輕量','標準','高負載'];
+const difficultyNames=['輕量','標準','高負載'];
 const rank=n=>['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'][n]||'';
-const tag=(t)=>towerName(t.type)+' '+rank(t.level);
+const tag=(t)=>towerName(t.type)+' '+rank(t.level)+(t.mastery?' +'+t.mastery:'');
 function jewel(i,size=24){
  if(deep())return '<i class="colorchip" style="background:'+tints[i]+'"></i>';
  const shape=i>=8?[[12,1],[18,4],[23,10],[20,18],[12,23],[4,18],[1,10],[6,4]]:[
