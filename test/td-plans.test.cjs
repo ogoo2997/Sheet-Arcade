@@ -7,37 +7,64 @@ const {join}=require('node:path');
 const source=['path','gems','forge','engine','icons','app','panels','progress','craft','atlas']
   .map(file=>readFileSync(join(__dirname,'..','src','td',file+'.js'),'utf8')).join('\n');
 const boot=Function('document','localStorage',source+`
-  const noop=()=>{},syncZoom=noop,renderGrid=noop,formula=noop,resizeBoard=noop,paint=noop,resetView=noop;
+  const noop=()=>{},syncZoom=noop,renderGrid=noop,formula=noop,resizeBoard=noop,paint=noop,resetView=noop,ensureVisible=noop;
   chromeUI=renderSide=meters=toast=openLab=noop;
   refresh(false);
   return {TD,Forge,project,cleanGoals,goalSummary,goalsPage,towerKey,refresh,save,undo,switchMap,
     filterBy:type=>labAction(['recipe',type]),skillPage,gemsPage,slabPage,fusionPage,routePage,trimChoices,trim:(id,key,grade)=>cutAction('trim',id,key,grade),
     craftSpec,materialState,watchSummary,offerList,matchGroups,towerPage,detailSide,researchPage,intelPage,
-    gemTitle,slabTitle,mode:value=>{style=value},
+    gemTitle,slabTitle,mode:value=>{style=value},upgrades,
+    pair:(...args)=>{fuseAction(...args);return dialog.innerHTML},
     watch:id=>cutAction('watch',id),lower:t=>{selection=t;cutAction('lower')},
     cast:(t,i)=>{selection=t;cutAction('cast',i)},commit:(t,o)=>{selection=t;commitGem(o)},
     get g(){return g},pin:id=>labAction(['pin',id]),buy:id=>labAction(['buy',id]),fx,
     budget:t=>{selection=t;return budgetPage()},goalBalance};
 `);
 function game(store=new Map()){
-  const document={body:{dataset:{}},getElementById:()=>({close(){}}),querySelectorAll:()=>[]};
+  const document={body:{dataset:{}},getElementById:()=>({close(){},showModal(){}}),querySelector:()=>({}),querySelectorAll:()=>[]};
   const storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
   return boot(document,storage);
 }
+test('New and unused workbooks start on the loop, but map selection and active saves survive reload',()=>{
+  const store=new Map(),a=game(store);
+  assert.equal(a.g.map,3);
+  assert.deepEqual(a.g.towers.concat(a.g.draft,a.g.rocks),[]);
+  a.save();
+  const [key,value]=[...store][0],old=JSON.parse(value);
+  old.current=0;old.sheets.length=old.best.length=3;
+  store.set(key,JSON.stringify(old));
+  assert.equal(game(store).g.map,3);
+  const b=game(store);
+  b.switchMap(1);
+  assert.equal(game(store).g.map,1);
+  old.current=2;
+  assert(b.TD.place(old.sheets[2],3,4));
+  store.set(key,JSON.stringify(old));
+  const c=game(store);
+  assert.equal(c.g.map,2);
+  assert.deepEqual(c.g.draft,old.sheets[2].draft);
+  c.switchMap(3);assert.equal(c.g.draft.length,0);
+  assert(c.TD.place(c.g,18,15));c.save();
+  const d=game(store);
+  assert.equal(d.g.map,3);assert.equal(d.g.path.length,132);
+  d.switchMap(2);assert.deepEqual(d.g.draft,old.sheets[2].draft);
+  assert.equal(JSON.parse(store.get(key)).best.length,4);
+});
 const gem=(x,type,level=1)=>({x,y:0,type,level,target:0,kills:0,cooldown:0});
 test('Localized names resolve existing type IDs without changing work mode labels or adding a second suffix',()=>{
   const app=game();
   const plate={slab:0,rank:3};
-  assert.equal(app.slabTitle(plate),'加速模組 Ⅲ');
+  assert.equal(app.slabTitle(plate),'舊加速模組 Ⅲ');
   app.mode(1);assert.equal(app.gemTitle(gem(0,6,6)),'規格 07 Ⅵ');
   app.mode(2);
   assert.equal(app.gemTitle(gem(0,6,6)),'巨型海藍寶石　Q6');
   assert.equal(app.gemTitle(gem(0,2,1)),'碎裂的翡翠　E1');
   assert.equal(app.craftSpec('r.0').title,'銀 Ⅲ');
   assert.equal(app.craftSpec('r.8').title,'鈾238 Ⅲ');
-  assert.equal(app.craftSpec('s.2').title,'蛋白石脈板 Ⅲ');
+  assert.equal(app.craftSpec('s.2'),null);
+  assert.equal(app.craftSpec('b.2').title,'浮空石板');
   for(const s of app.Forge.patterns)
-    assert.equal(app.slabTitle(s).split(' ')[0],app.Forge.slabs[s.slab].name);
+    assert.equal(app.slabTitle(s),app.Forge.slabs[s.slab].name);
 });
 function board(app){
   const t=gem(1,8,3),base=gem(2,3),r={x:8,y:0};
@@ -81,8 +108,8 @@ test('Pinning is reversible and free, with at most three plans and one project p
   pin(app.towerKey(base));pin('s.8.0.0');pin(tower);pin('q.0');pin('r.0.0');pin('r.1.0');
   assert.deepEqual(g.goals,[tower,'q.0','r.0.0']);
   assert(app.goalSummary().includes(app.project(tower).title));
-  app.watch('s.0');
-  assert.equal(g.watch,'s.0');assert.equal(g.goals.length,3);
+  app.watch('b.0');
+  assert.equal(g.watch,'b.0');assert.equal(g.goals.length,3);
   pin(tower);pin('r.1.0');pin('unknown');
   assert.deepEqual(g.goals,['q.0','r.0.0','r.1.0']);
   assert.deepEqual([g.cash,g.quality,g.research[1],t.level],[0,0,0,3]);
@@ -187,15 +214,15 @@ test('Reload cleans invalid IDs, resolves fresh targets per map and preserves un
   assert.deepEqual(b.g.goals,[tower,'r.0.0','q.0']);
   assert.equal(b.g.shards,undefined);assert.equal(b.g.watch,'r.0');
   assert.equal(b.project(tower).target,b.g.towers[0]);assert.notEqual(b.g.towers[0],a.g.towers[0]);
-  b.switchMap(1);assert.deepEqual(b.g.goals,[]);b.pin('q.0');b.watch('s.0');
-  b.switchMap(0);assert.deepEqual(b.g.goals,[tower,'r.0.0','q.0']);
+  b.switchMap(1);assert.deepEqual(b.g.goals,[]);b.pin('q.0');b.watch('b.0');
+  b.switchMap(a.g.map);assert.deepEqual(b.g.goals,[tower,'r.0.0','q.0']);
   b.buy(tower);
   const c=game(store);
   assert.equal(c.g.towers[0].level,4);assert.deepEqual(c.g.goals,['r.0.0','q.0']);
   c.undo();
   assert.equal(c.g.cash,500);assert.equal(c.g.towers[0].level,3);assert.equal(c.g.watch,'r.0');
   assert.deepEqual(c.g.goals,[tower,'r.0.0','q.0']);
-  c.switchMap(1);assert.deepEqual(c.g.goals,['q.0']);assert.equal(c.g.watch,'s.0');
+  c.switchMap(1);assert.deepEqual(c.g.goals,['q.0']);assert.equal(c.g.watch,'b.0');
   c.g.goals='q.0';c.cleanGoals();assert.deepEqual(c.g.goals,[]);
 });
 
@@ -229,27 +256,77 @@ test('A tracked recipe counts exact grades across waves and waits for the player
   app.watch('r.0');assert.equal(app.watchSummary(),'');
 });
 
-test('A marked slate requires a complete current hand with distinct copies of repeated colors',()=>{
-  const app=game(),{g,TD}=app,spec=app.craftSpec('s.2');
+test('Slate tracking uses two exact grades from a full hand and allows either matching anchor',()=>{
+  const app=game(),{g,TD}=app,spec=app.craftSpec('b.0');
   const state=()=>app.materialState(spec);
-  app.watch(spec.id);
-  g.towers.push(gem(1,7));
-  const draft=draw(app,[5,7,3,1,7]);
-  assert.equal(state().count,4);assert.equal(state().ready,true);
+  app.mode(2);app.watch(spec.id);
+  assert.match(app.watchSummary(),/A3.*E2/);
+  g.towers.push(gem(1,4,3));
+  const draft=draw(app,[4,2,4,1,6]);
+  assert.equal(state().count,2);assert.equal(state().ready,true);
   assert(TD.undo(g));
-  assert.deepEqual(state().matches.map(m=>m.status),['match','match','match','missing']);
-  assert.equal(state().ready,false);assert.equal(state().count,3);
-  assert.equal(app.materialState(app.craftSpec('s.0')).ready,false);
+  assert.equal(state().count,2);assert.equal(state().ready,false);
   assert(TD.place(g,7,0));
-  const [offer]=app.offerList(draft[0],spec.id);
-  assert(offer.isSlate);assert.equal(offer.o.parts.length,4);
+  const [offer]=app.offerList(draft[1],spec.id);
+  assert(offer.isSlate);assert.deepEqual(offer.o.parts,[draft[1],draft[2]]);
+  assert.deepEqual(app.offerList(draft[2],spec.id)[0].o.parts,[draft[2],draft[1]]);
+  assert.deepEqual(app.offerList(draft[0],spec.id),[]);
   assert.deepEqual(app.offerList(g.towers[0],spec.id),[]);
-  app.cast(draft[0],offer.index);
+  app.cast(draft[1],offer.index);
   assert.equal(g.phase,'ready');assert.equal(g.towers.length,1);
-  assert.equal(g.rocks.length,5);assert.equal(g.rocks[0].rank,3);
+  assert.equal(g.rocks.length,5);assert.equal(g.rocks[1].rank,1);
+  assert.equal(g.rocks[1].slab,spec.recipe.slab);
   assert.equal(g.prePick.draft.length,5);assert.equal(state().count,0);
   app.undo();
   assert.equal(app.g.rocks.length,0);assert.equal(state().ready,true);
+});
+
+test('D3 + D2 reserves the exact D3 and offers only this hand for a manual downgrade',()=>{
+  const app=game(),{g,Forge}=app;
+  const index=Forge.patterns.findIndex(p=>p.needs.every(type=>type===5));
+  const spec=app.craftSpec('b.'+index),state=()=>app.materialState(spec);
+  app.mode(2);app.watch(spec.id);
+  g.towers.push(gem(1,5,2),gem(2,5,5));
+  const draft=draw(app,[5,1,5,5,6]);
+  assert.deepEqual(state().matches.map(m=>m.status),['match','high']);
+  assert.deepEqual(app.trimChoices(spec),[{t:draft[3],level:2}]);
+  assert.match(app.watchSummary(),/D3.*D2.*可降/);
+  assert.equal(state().ready,false);
+  app.trim(spec.id,2,2);app.trim(spec.id,5,2);
+  assert.equal(g.towers[1].level,5);assert.equal(draft[2].level,3);
+  app.trim(spec.id,6,2);
+  assert.equal(draft[3].level,2);assert.equal(state().ready,true);
+  assert.deepEqual(app.offerList(draft[3],spec.id)[0].o.parts,[draft[3],draft[2]]);
+  app.undo();
+  app.g.draft[3].type=0;
+  assert.deepEqual(state().matches.map(m=>m.status),['match','low']);
+  assert.match(app.watchSummary(),/偏低/);
+});
+
+test('The fusion preview uses the combined kills, commits to the chosen cell and isolates legacy pairs',()=>{
+  const app=game(),{g,Forge}=app;
+  app.mode(2);
+  const rock=(x,slab,kills)=>({x,y:0,slab,rank:1,kills});
+  const first=rock(3,12,4),second=rock(5,16,6);
+  g.rocks.push(first,second);
+  assert.doesNotMatch(app.fusionPage(),/舊版配對|已完成/);
+  assert.match(app.upgrades(),/浮空石板.*地空單體.*配對 1/);
+  assert.match(app.pair('pick',0),/link:from:3.*link:from:5/);
+  assert.match(app.pair('from',5),/link:commit:5:3.*遠古石板.*合計擊退 10.*100–1250/);
+  assert.equal(second.slab,16);assert.equal(first.slab,12);
+  app.pair('commit',5,3);
+  assert.equal(first.slab,undefined);assert.equal(second.slab,20);
+  assert.equal(second.kills,10);assert.match(app.detailSide(second),/100–1250/);
+  assert.match(app.fusionPage(),/已完成/);
+  const old=rock(6,3,1);
+  g.rocks.push(old,rock(7,19,1));
+  assert.match(app.fusionPage(),/舊版配對.*舊裂泉石板/);
+  assert.doesNotMatch(app.fusionPage(),/舊雷翼石板/);
+  assert.deepEqual(Forge.fusionOptions(g,old),[]);
+  g.rocks.push(rock(8,7,1));
+  assert.match(app.pair('pick',7),/link:from:6.*link:from:8/);
+  app.mode(1);
+  assert.doesNotMatch(app.upgrades()+app.fusionPage()+app.slabPage(),/石板|擊退|扣甲|震暈/);
 });
 
 test('Same-grade groups track eligible pairs and quads, with full-grade and partial hands omitted',()=>{
@@ -309,7 +386,7 @@ test('The previous double catalogue migrates watches by output, once, on all map
   const store=new Map(),a=game(store);
   a.save();
   const [key,value]=[...store][0],legacy=JSON.parse(value);
-  delete legacy.recipeSet;
+  delete legacy.recipeSet;legacy.sheets.length=3;legacy.current=0;
   const [north,middle,south]=legacy.sheets;
   north.watch='r.10';north.memo={watch:'r.15'};north.retry={watch:'r.25'};
   north.prePick={watch:'r.18'};
@@ -320,7 +397,7 @@ test('The previous double catalogue migrates watches by output, once, on all map
   assert.equal(b.g.watch,'r.1');assert.equal(b.g.memo.watch,'r.7');
   assert.equal(b.g.retry.watch,'r.12');assert.equal(b.g.prePick.watch,'r.10');
   assert.equal(b.g.towers[0].kills,9);assert.equal(b.g.towers[0].evolved,true);
-  b.switchMap(1);assert.equal(b.g.watch,'s.12');
+  b.switchMap(1);assert.equal(b.g.watch,undefined);
   b.switchMap(2);assert.equal(b.g.watch,'r.8');
   b.switchMap(0);b.save();
   const c=game(store);
@@ -383,6 +460,7 @@ test('The nine quality levels are forecast and saved, including transferred goal
   assert.equal(b.g.quality,8);assert.equal(b.g.cash,0);
   assert.match(b.researchPage(),/等級 8 \/ 8/);
   const [key,value]=[...store][0],old=JSON.parse(value);
+  old.current=0;old.sheets.length=3;
   old.sheets[0].quality=3;delete old.sheets[0].qualityVersion;
   old.sheets[0].goals=['q.3'];
   store.set(key,JSON.stringify(old));
@@ -425,7 +503,7 @@ test('Skill, recipe, slab and route panels share game definitions and do not cha
     const r=TD.recipes[i];
     assert(details.includes(TD.types[r.type].name+'<small class="skillFormula">'+formula+'</small>'));
   }
-  assert.equal((app.slabPage().match(/class="cutRow /g)||[]).length,24);
+  assert.equal((app.slabPage().match(/class="cutRow /g)||[]).length,Forge.patterns.length);
   for(let i=0;i<TD.types.length;i++){
     app.filterBy(i);
     const recipes=TD.recipes.filter(r=>i<8?r.needs.includes(i):r.type===i);
@@ -434,7 +512,7 @@ test('Skill, recipe, slab and route panels share game definitions and do not cha
     for(const r of recipes)assert(list.includes('cut:watch:r.'+TD.recipes.indexOf(r)+'"'));
   }
   assert.deepEqual(g,old);
-  for(let i=0;i<3;i++){
+  for(let i=0;i<TD.maps.length;i++){
     app.switchMap(i);
     const html=app.routePage();
     assert.match(html,/全線暢通/);
@@ -442,4 +520,15 @@ test('Skill, recipe, slab and route panels share game definitions and do not cha
     assert.equal(html.match(/<polyline /g).length,2);
   }
   app.mode(1);assert(!app.skillPage().includes('凜冬銀'));assert(!app.fusionPage().includes('雷翼石板'));
+});
+
+test('Slate panel explains when the first grade III can be drawn in both modes',()=>{
+  const app=game(),{g}=app;
+  for(const q of [0,1,2,8]){
+    g.quality=q;
+    for(const mode of [0,1,2]){
+      app.mode(mode);
+      assert.equal(app.slabPage().includes(mode===2?'品質升到 2':'品管升到 2'),q<2);
+    }
+  }
 });

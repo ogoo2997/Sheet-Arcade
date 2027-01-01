@@ -373,13 +373,15 @@ const TD=(()=>{
     for(const unit of info.groups)specs[unit.type]=unit;
     for(const e of g.enemies)if(e.speed===undefined)equip(e,specs[e.type]||units[e.type]);
     g.total=Math.max(g.spawned,order.length);
-    const pulses=forge?g.rocks.filter(forge.engraved).map(rock=>{
-      const s=forge.slabs[rock.slab];
+    const pulses=[],zones=[];
+    if(forge)g.rocks.forEach((rock,source)=>{
+      if(!forge.engraved(rock))return;
+      const s=forge.slabs[rock.slab],p=forge.pulse(rock,g.wave);
       rock.kills??=0;rock.cooldown??=0;
       const k=rock.rank-1;
-      return {rock,...forge.pulse(rock,g.wave),vsShield:s.vsShield?.[k]||0,vsAir:s.vsAir?.[k]||0,suppress:s.suppress?.[k]||0}
-    }):[];
-    const zones=[];
+      pulses.push({rock,source,...p,vsShield:s.vsShield?.[k]||0,vsAir:s.vsAir?.[k]||0,suppress:s.suppress?.[k]||0});
+      if(p.modern&&p.zoneDps)zones.push({t:rock,s:{...p,groundOnly:!p.air}})
+    });
     attacks.forEach((s,i)=>{
       const t=g.towers[i];
       if(s.nova&&(!Number.isFinite(t.mana)||t.mana<0||t.mana>s.manaMax))t.mana=s.manaMax;
@@ -396,7 +398,10 @@ const TD=(()=>{
     g.spawned=g.clock=g.next=g.roundKills=g.roundLeaks=g.bonus=0;
     g.order=plan.order;g.groundCurve=2;
     const {pulses}=prepare(g,plan);
-    for(const {rock} of pulses)rock.cooldown=0;
+    for(const {rock,volleyBonus} of pulses){
+      rock.cooldown=0;
+      if(volleyBonus){rock.focusId=0;rock.combo=0}
+    }
     for(const t of g.towers){
       t.cooldown=t.shots=0;
       const s=stats(t.type,t.level,t.evolved);
@@ -412,7 +417,7 @@ const TD=(()=>{
   const armorPoints=fraction=>fraction/(.06*(1-fraction));
   function armorFactor(e){
     const fraction=e.armor*(1-Math.max(e.shred||0,e.fieldShred||0));
-    const cut=(e.armorCut||0)+(e.fieldCut||0);
+    const cut=(e.armorCut||0)+(e.fieldCut||0)+(e.slateCut||0);
     if(!cut)return 1-fraction;
     const points=armorPoints(fraction)-cut;
     return points<0?2-.94**(-points):1/(1+.06*points)
@@ -458,32 +463,39 @@ const TD=(()=>{
     e.shield-=absorbed;e.hp-=amount-absorbed;
     if(e.hp>=.00001)return false;
     e.hp=0;g.kills++;g.roundKills++;t.kills++;
+    if(t.slab===23&&t.kills<=100&&t.kills%10===0)battles.get(g).refreshPower=true;
     const value=e.bounty;g.cash+=value;emit({kind:'kill',x:e.x,y:e.y,value});
     return true
   }
   // Extra shield damage affects only the fraction of the shot used to break it.
   const shielded=(amount,shield,bonus)=>bonus&&shield>0?amount+bonus*Math.min(amount,shield/(1+bonus)):amount;
+  function slowTarget(e,strength,duration){
+    const slow=strength*(1-e.resist);
+    if(slow>=e.reduction){e.slow=duration;e.reduction=slow}
+  }
+  function stunTarget(e,seconds){
+    if(e.hp<=0||e.stun||e.stunLock||e.resist>=1)return false;
+    e.stun=seconds*(1-e.resist);e.stunLock=1.5;
+    return true
+  }
   function hit(g,t,i,e,s,power,emit){
     if(s.armorCut&&!s.armorRange&&s.armorCut>=(e.armorCut||0)){
       e.armorCut=s.armorCut;e.cutTime=2.5
     }
     const amount=Math.max(1,Math.round(s.damage*power*armorFactor(e)*(1+(e.mark||0))));
     if(damage(g,t,e,amount,emit))return;
-    if(s.slow){
-      const slow=s.slow*(1-e.resist);
-      if(slow>=e.reduction){e.slow=s.duration;e.reduction=slow}
-    }
+    if(s.slow)slowTarget(e,s.slow,s.duration);
     if(s.poison&&(s.poison>e.venom||(s.poison===e.venom&&s.poisonTime>=e.poison))){
       e.poison=s.poisonTime;e.venom=s.poison;e.source=i
     }
   }
   // One stream for combat, entirely separate from the gem draw sequence.
   // No valid target means no attack and therefore no roll.
-  function chance(g,probability){
-    if(!probability)return false;
+  function combatRandom(g){
     g.combatSeed=(Math.imul(g.combatSeed,1664525)+1013904223)>>>0;
-    return g.combatSeed<probability*4294967296
+    return g.combatSeed/4294967296
   }
+  const chance=(g,p)=>!!p&&combatRandom(g)<p;
   function volley(g,t,i,c,s,emit){
     const shot=b=>emit({kind:'shot',type:t.type,x:t.x,y:t.y,tx:b.x,ty:b.y,radius:s.splash});
     const skill=(e,value)=>emit({kind:'skill',type:t.type,x:e.x,y:e.y,value});
@@ -499,11 +511,7 @@ const TD=(()=>{
     let affected=null;
     function impact(e,power){
       hit(g,t,i,e,s,power*(crit?s.crit:1),emit);
-      if(stun&&e.hp>0&&!e.stun&&!e.stunLock&&e.resist<1){
-        e.stun=s.stun*(1-e.resist);
-        e.stunLock=1.5;
-        if(!affected||e===c)affected=e
-      }
+      if(stun&&stunTarget(e,s.stun)&&(!affected||e===c))affected=e
     }
     shot(c);
     if(s.splash){
@@ -535,12 +543,65 @@ const TD=(()=>{
     }
     if(affected)skill(affected,t.type===8?'凍結':'震暈')
   }
-  // Slates release one radial hit when a target enters, then wait for their
-  // own cooldown. An unused charge never accumulates extra hits.
+  // A triggered spell has one of three shapes. A slain primary can still be
+  // the centre of a burst, but cannot pay out its bounty a second time.
+  function slateSpell(g,rock,target,s,emit){
+    const shape=Math.floor(combatRandom(g)*3);
+    emit({kind:'skill',slab:rock.slab,x:target.x,y:target.y,value:['爆破','冰霜','連鎖'][shape]});
+    if(target.hp>0){
+      damage(g,rock,target,s.spellPower,emit);
+      if(shape===1&&target.hp>0)slowTarget(target,.4,2)
+    }
+    if(shape===1)return;
+    let jumps=2;
+    for(const e of g.enemies){
+      if(e===target||e.hp<=0||(e.air&&!s.air))continue;
+      if(shape===0?distance(target,e)>4:distance(rock,e)>s.radius**2)continue;
+      damage(g,rock,e,s.spellPower,emit);
+      if(shape===2&&--jumps===0)break
+    }
+  }
+  function slateAttack(g,entry,emit){
+    const {rock,source,radius}=entry;
+    const c=choose(rock,g.enemies,{range:radius,groundOnly:!entry.air});
+    if(!c)return;
+    // Damage may depend on this slate's current kill counter, not its value
+    // when the wave began. Roll just once per attack including splash hits.
+    const s=forge.pulse(rock,g.wave);
+    rock.cooldown=s.delay;
+    let power=s.damage;
+    if(s.maxDamage>power){
+      // Ancient rolls an integer factor per hit, then multiplies by kills.
+      const stride=rock.slab===20?rock.kills:1;
+      power+=stride*Math.floor(combatRandom(g)*(1+(s.maxDamage-power)/stride))
+    }
+    if(s.volleyBonus){
+      rock.combo=rock.focusId===c.id?(rock.combo||0)+1:0;
+      rock.focusId=c.id;power+=rock.combo*s.volleyBonus
+    }
+    emit({kind:'pulse',slab:rock.slab,rank:rock.rank,x:c.x,y:c.y,radius:s.splash||.65});
+    if(s.armorCut){c.slateCut=s.armorCut;c.slateCutTime=2.5}
+    const impact=e=>damage(g,rock,e,Math.max(1,Math.round(power*armorFactor(e)*(1+(e.mark||0)))),emit);
+    if(!impact(c)){
+      if(s.permanentSlow)c.permanentSlow=Math.max(c.permanentSlow||0,s.permanentSlow*(1-c.resist));
+      if(s.poison){
+        // Refresh duration while retaining the tick clock. Repeated strikes
+        // from fast or overlapping slates must not postpone the first tick.
+        c.slatePoison={source,damage:s.poison,time:6,next:c.slatePoison?.next??2}
+      }
+      if(s.stun&&stunTarget(c,s.stun))emit({kind:'skill',slab:rock.slab,x:c.x,y:c.y,value:'滯留'})
+    }
+    if(s.splash)for(const e of g.enemies){
+      if(e!==c&&e.hp>0&&(s.air||!e.air)&&distance(c,e)<=s.splash**2)impact(e)
+    }
+    if(chance(g,s.spellChance))slateSpell(g,rock,c,s,emit)
+  }
+  // Preserve the legacy radial attacks of slates already on old boards.
   function pulse(g,s,dt,emit){
     const {rock,radius,vsAir,vsShield,suppress}=s;
     rock.cooldown=Math.max(0,rock.cooldown-dt);
     if(rock.cooldown>1e-8)return;
+    if(s.modern)return slateAttack(g,s,emit);
     let triggered=false;
     for(const e of g.enemies){
       if(e.hp<=0||distance(rock,e)>radius*radius)continue;
@@ -558,9 +619,25 @@ const TD=(()=>{
   const ignore=()=>{};
   // Avoid one extra frame of immunity or bonus damage from a tiny remainder.
   const remaining=(time,dt)=>time>dt+1e-9?time-dt:0;
+  function poisonTicks(g,e,dt,emit){
+    const p=e.slatePoison,source=g.rocks[p.source];
+    if(source?.slab!==14||!(p.next>0&&p.next<=2)||!(p.time>0&&p.time<=6)||!Number.isFinite(p.damage)||p.damage<=0){
+      delete e.slatePoison;
+      return false
+    }
+    p.next-=Math.min(dt,p.time);
+    while(p.next<=1e-9){
+      if(damage(g,source,e,p.damage,emit))return true;
+      p.next+=2
+    }
+    p.time=remaining(p.time,dt);
+    if(!p.time)delete e.slatePoison;
+    return false
+  }
   function step(g,dt,emit=ignore){
     if(g.phase!=='running'||!(dt>0))return;
-    const {order,info,specs,attacks,pulses,zones}=battles.get(g)||prepare(g);
+    const battle=battles.get(g)||prepare(g);
+    const {order,info,specs,attacks,pulses,zones}=battle;
     const path=info.air?maps[g.map].path:g.path;
     g.clock+=dt;
     if(g.spawned<g.total&&g.next<=g.clock){
@@ -569,12 +646,14 @@ const TD=(()=>{
       g.next+=info.interval*(type===3 ? .36 : type===4 ? 1.6 : 1)
     }
     for(const e of g.enemies){
-      const blocked=Math.min(dt,Math.max(e.poison,e.suppressed||0));
+      const toxicTime=e.slatePoison?.time||0;
+      const blocked=Math.min(dt,Math.max(e.poison,e.suppressed||0,toxicTime));
       if(e.poison>0){
         if(damage(g,g.towers[e.source],e,Math.min(dt,e.poison)*e.venom,emit))continue;
         e.poison=remaining(e.poison,dt);
         if(!e.poison)e.venom=0
       }
+      if(e.slatePoison&&poisonTicks(g,e,dt,emit))continue;
       if(e.burn>0){
         if(damage(g,g.towers[e.fireSource],e,Math.min(dt,e.burn)*e.fire,emit))continue;
         e.burn=remaining(e.burn,dt);
@@ -585,13 +664,18 @@ const TD=(()=>{
       if(e.markTime>0){e.markTime=remaining(e.markTime,dt);if(!e.markTime)e.mark=0}
       if(e.breakTime>0){e.breakTime=remaining(e.breakTime,dt);if(!e.breakTime)e.shred=0}
       if(e.cutTime>0){e.cutTime=remaining(e.cutTime,dt);if(!e.cutTime)e.armorCut=0}
+      if(e.slateCutTime>0){e.slateCutTime=remaining(e.slateCutTime,dt);if(!e.slateCutTime)e.slateCut=0}
       if(e.fieldSlow===undefined)updateField(g,e,zones,0,emit);
-      const slow=e.fieldSlow,stopped=Math.min(dt,e.stun||0);
+      const slow=Math.max(e.fieldSlow,e.permanentSlow||0),stopped=Math.min(dt,e.stun||0);
       if(e.stun>0)e.stun=remaining(e.stun,dt);
       if(e.stunLock>0)e.stunLock=remaining(e.stunLock,dt);
       // A freeze can end mid-frame; apply only the remaining moving time to slow.
       const chilled=Math.max(0,Math.min(e.slow,dt)-stopped);
-      e.dist+=e.speed*((dt-stopped)*(1-slow)-chilled*Math.max(0,e.reduction-slow));
+      const toxic=Math.max(0,Math.min(toxicTime,dt)-stopped);
+      const frostLoss=Math.max(0,e.reduction-slow),toxicLoss=Math.max(0,.25*(1-e.resist)-slow);
+      // Strongest slow wins for the overlapping portion of the two timers.
+      const overlap=Math.min(chilled,toxic)*Math.min(frostLoss,toxicLoss);
+      e.dist+=e.speed*((dt-stopped)*(1-slow)-chilled*frostLoss-toxic*toxicLoss+overlap);
       e.slow=remaining(e.slow,dt);if(!e.slow)e.reduction=0;
       const i=Math.floor(e.dist);
       if(i>=path.length-1){
@@ -603,6 +687,10 @@ const TD=(()=>{
         e.x=x+(xx-x)*(e.dist-i);e.y=y+(yy-y)*(e.dist-i);
         updateField(g,e,zones,dt,emit)
       }
+    }
+    if(battle.refreshPower){
+      g.towers.forEach((t,i)=>{attacks[i]=effective(g,t)});
+      battle.refreshPower=false
     }
     for(let i=0;i<g.towers.length;i++){
       const t=g.towers[i],s=attacks[i];

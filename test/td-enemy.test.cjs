@@ -177,8 +177,8 @@ test('Falling on a boss wave does not award a completion bonus or repeat the pri
   assert.equal(g.cash,88);assert(!('shardGain' in g));
 });
 
-test('Each slate can defend a wave on its own and owns exactly the kills and bounties it dealt',()=>{
-  for(let slab=0;slab<Forge.slabs.length;slab++)for(let rank=1;rank<=3;rank++){
+test('Each legacy slate can defend a wave on its own and owns exactly the kills and bounties it dealt',()=>{
+  for(let slab=0;slab<12;slab++)for(let rank=1;rank<=3;rank++){
     const r={x:5,y:13,slab,rank};
     const g=launch(1,[],[r]),events=[];
     const start=Forge.pulse(r,1);

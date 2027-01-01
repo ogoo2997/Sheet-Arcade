@@ -43,7 +43,7 @@ const routeTest=g=>{
 };
 test('Every layout starts empty and rejects reserved, duplicate and out-of-bounds placements',()=>{
   assert.deepEqual([W,H],[37,31]);
-  assert.equal(Route.maps.length,3);
+  assert.equal(Route.maps.length,4);
   Route.maps.forEach(({stops,path},m)=>{
     const g=make(m);
     assert.equal(g.towers.length+g.rocks.length+g.draft.length,0);
@@ -372,12 +372,12 @@ test('Cutting a grade is explicit and survives undoing placement, saving and mov
   t.type=8;t.level=5;same(saved,()=>Gems.downgrade(saved,t));
   t.type=0;t.mastery=2;same(saved,()=>Gems.downgrade(saved,t));
 });
-test('Each slate pattern accepts every matching anchor at arbitrary grades and settles one pick',()=>{
+test('Each slate pattern accepts every matching anchor only at the required grades and settles one pick',()=>{
   assert(Forge.patterns.length>=12);
-  Forge.patterns.forEach(({slab,rank,needs},patternIndex)=>{
+  Forge.patterns.forEach(({slab,rank,needs,grades},patternIndex)=>{
     for(let slot=0;slot<needs.length;slot++){
       const g=make();placeAll(g);
-      g.draft=g.draft.map(({x,y},i)=>stone(x,y,needs[i]??needs[0],i+1));
+      g.draft=g.draft.map(({x,y},i)=>stone(x,y,needs[i]??needs[0],grades[i]??1));
       const a=g.draft[slot],path=g.path;
       const options=Gems.slabOptions(g,a).filter(o=>o.patternIndex===patternIndex);
       assert.equal(options.length,1);
@@ -399,17 +399,19 @@ test('Each slate pattern accepts every matching anchor at arbitrary grades and s
   });
 });
 test('Slate recipes never borrow from older towers, reuse one gem twice or accept stale hands',()=>{
-  const g=make();g.towers=[stone(7,0,7)];placeAll(g);
-  g.draft=[5,7,3,0,1].map((type,i)=>stone(i+1,0,type));
+  const g=make();g.towers=[stone(7,0,5,2)];placeAll(g);
+  g.draft=[5,7,3,0,5].map((type,i)=>stone(i+1,0,type,i?1:3));
   const a=g.draft[0];
-  const ranks=()=>Gems.slabOptions(g,a).filter(o=>o.slab===0).map(o=>o.rank);
-  assert.deepEqual(ranks(),[1,2]);
+  assert.deepEqual(Gems.slabOptions(g,a),[]);
   assert.deepEqual(Gems.slabOptions(g,g.towers[0]),[]);
-  g.draft[4].type=7;
-  assert.deepEqual(ranks(),[1,2,3]);
-  const offer=Gems.slabOptions(g,a).find(o=>o.slab===0&&o.rank===3);
+  g.draft[4].level=2;
+  const offer=Gems.slabOptions(g,a).find(o=>o.slab===19);
+  assert(offer);assert.deepEqual(offer.parts,[a,g.draft[4]]);
   same(g,()=>Gems.castSlab(g,g.draft[3],offer));
-  assert(Gems.undo(g));assert.deepEqual(ranks(),[]);
+  g.draft[4].level=3;
+  same(g,()=>Gems.castSlab(g,a,offer));
+  g.draft[4].level=2;
+  assert(Gems.undo(g));assert.deepEqual(Gems.slabOptions(g,a),[]);
   same(g,()=>Gems.castSlab(g,a,offer));
   assert(Gems.place(g,5,0));g.cash=26;assert(Gems.reroll(g));
   same(g,()=>Gems.castSlab(g,a,offer));

@@ -19,7 +19,7 @@ function migrateWatch(z){
  }
 }
 function loadBook(){
- const book={recipeSet:1,current:0,sheets:TD.maps.map((_,i)=>fresh(i)),best:[0,0,0],settings:{speed:1,style:0,flow:true}};
+ const book={recipeSet:1,current:Route.order[0],sheets:TD.maps.map((_,i)=>fresh(i)),best:TD.maps.map(()=>0),settings:{speed:1,style:0,flow:true}};
  try{
    const v=JSON.parse(localStorage.getItem(STORE));
    if(v&&Array.isArray(v.sheets)){
@@ -30,8 +30,12 @@ function loadBook(){
         book.sheets[i]=z
       }
     });
-    if([0,1,2].includes(v.current))book.current=v.current;
     if(Array.isArray(v.best))book.best=book.sheets.map((_,i)=>Number(v.best[i])||0);
+    // Only redirect untouched three-sheet workbooks. Once the new sheet
+    // exists, even an explicitly selected blank sheet remains selected.
+    const used=book.sheets.some((s,i)=>book.best[i]||s.wave||s.draft.length||s.draws.length||
+      s.towers.length||s.rocks.length||s.quality||s.watch||s.goals?.length||s.difficulty!==1);
+    if((v.sheets[book.current]||used)&&Route.order.includes(v.current))book.current=v.current;
     const p=v.settings||{};
     if([1,2,3].includes(p.speed))book.settings.speed=p.speed;
     if(p.style===1)book.settings.style=1;

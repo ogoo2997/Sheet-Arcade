@@ -21,7 +21,7 @@ function advance(g,emit){
   assert.notEqual(g.phase,'running');
 }
 test('No placements on any difficulty or map, no auto start, no repeated payout',()=>{
- for(let map=0;map<3;map++)for(let difficulty=0;difficulty<3;difficulty++){
+ for(let map=0;map<TD.maps.length;map++)for(let difficulty=0;difficulty<3;difficulty++){
   const g=TD.create(map,difficulty,101);
   assert.equal(g.phase,'build');assert.equal(g.wave,0);assert.equal(g.cash,0);
   assert.deepEqual([...g.towers,...g.rocks,...g.draft],[]);assert.equal(TD.start(g),false);
@@ -35,10 +35,10 @@ test('No placements on any difficulty or map, no auto start, no repeated payout'
  }
 });
 test('On every expanded map, the first unblocked regular delivery takes 27–43 seconds at 1×',()=>{
- assert.equal(TD.maps.length,3);
+ assert.equal(TD.maps.length,4);
  for(let map=0;map<TD.maps.length;map++){
   const g=TD.create(map,1,101);
-  assert.equal(g.path.length-1,[116,120,148][map]);
+  assert.equal(g.path.length-1,[116,120,148,127][map]);
   g.phase='ready';assert(TD.start(g));
   let ticks=0;
   while(!g.leaks&&ticks<44*60){TD.step(g,1/60);ticks++}
@@ -55,7 +55,7 @@ test('All eight opening gems and thirteen hybrids work alone, stable stats and e
    const a=TD.stats(i,l),b=TD.stats(i,l+1);
    assert(b.damage>a.damage&&b.range>=a.range&&a.delay>0);
   }
-  for(const [map,x,y] of [[0,6,13],[1,17,6],[2,7,19]]){
+  for(const [map,x,y] of [[0,6,13],[1,17,6],[2,7,19],[3,6,14]]){
    const g=TD.create(map,1,3),air=i===4||i===11;
    g.towers=[stone(i,x,y,air?3:1)];g.phase='ready';g.wave=air?3:0;
    const {count,totalBounty,bonus}=TD.intel(g);

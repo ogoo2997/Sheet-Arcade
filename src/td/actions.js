@@ -106,7 +106,7 @@ document.addEventListener('click',e=>{
 });
 $('fx').addEventListener('dblclick',()=>{if(!cover)setStyle(style===2?opts.style:2)});
 $('scale').oninput=e=>zoomTo(+e.target.value);
-TD.maps.forEach((map,index)=>$('mapPicker').add(new Option(map.name,index)));
+Route.order.forEach(index=>$('mapPicker').add(new Option(TD.maps[index].name,index)));
 $('mapPicker').onchange=e=>{
  if(sleeping||cover)return;
  switchMap(Number(e.target.value));

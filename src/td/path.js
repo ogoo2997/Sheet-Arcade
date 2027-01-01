@@ -1,9 +1,12 @@
 const Route=(()=>{
  const W=37,H=31,N=W*H;
+ // Sheet IDs in saved workbooks stay stable even when the picker is reordered.
+ const order=[3,0,1,2];
  const maps=[
-  {name:'北區物流中心',stops:[[0,14],[28,14],[28,24],[9,24],[9,6],[19,6],[19,20],[36,20]]},
-  {name:'中區轉運站',stops:[[18,0],[18,24],[5,24],[5,8],[31,8],[31,19],[12,19],[12,30]]},
-  {name:'南區保稅倉',stops:[[0,20],[30,20],[30,5],[12,5],[12,26],[24,26],[24,11],[6,11],[6,30]]}
+  {name:'北區物流中心',code:'N01',stops:[[0,14],[28,14],[28,24],[9,24],[9,6],[19,6],[19,20],[36,20]]},
+  {name:'中區轉運站',code:'C02',stops:[[18,0],[18,24],[5,24],[5,8],[31,8],[31,19],[12,19],[12,30]]},
+  {name:'南區保稅倉',code:'S03',stops:[[0,20],[30,20],[30,5],[12,5],[12,26],[24,26],[24,11],[6,11],[6,30]]},
+  {name:'環線轉運區',code:'R04',stops:[[0,15],[24,15],[24,7],[9,7],[9,23],[30,23],[30,11],[18,11],[18,30]]}
  ];
  const key=(x,y)=>y*W+x;
  const inside=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<W&&y<H;
@@ -96,5 +99,5 @@ const Route=(()=>{
    path.every(([x,y],i)=>g.path[i]?.[0]===x&&g.path[i]?.[1]===y));
   return report
  }
- return {W,H,maps,find,segments,inspect}
+ return {W,H,maps,order,find,segments,inspect}
 })();

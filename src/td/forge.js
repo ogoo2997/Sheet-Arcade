@@ -16,17 +16,60 @@ const Forge=(()=>{
   ];
   slabs[4].vsShield=slabs[4].values;
   slabs[5].vsAir=slabs[5].values;
-  // A longer matching pattern offers a higher rank in the same hand. Repeated
-  // colors require distinct gems, and no grade, gold or stored tower is needed.
-  const patterns=[
-    [5,7,3,7],[0,6,2,0],[1,4,7,1],[6,5,4,6],[2,7,1,6],[3,4,0,5],
-    [4,7,5,0],[2,1,6,3]
-  ].flatMap((sequence,slab)=>[1,2,3].map(rank=>({slab,rank,needs:sequence.slice(0,rank+1)})));
-  const fusions=[[0,5],[1,4],[2,6],[3,7]].map((needs,i)=>({slab:i+8,needs}));
+  // IDs 0–11 are already serialized in earlier saves. They keep their own
+  // pulse rules, but are no longer offered for a fresh five-gem hand.
+  const legacyFusions=[[0,5],[1,4],[2,6],[3,7]].map((needs,i)=>({slab:i+8,needs}));
+  function add(name,alias,code,color,damage,radius,delay,effect,desc,skill={}){
+    slabs.push({modern:true,fused:slabs.length>=20,name,alias,code,color,effect,desc,
+      damage:[damage],ranges:[radius],delay,groundOnly:!skill.air,...skill})
+  }
+  add('浮空石板','空運','浮','#946117',40,4,.65,'對空對地','可攻擊飛行與地面敵人。',{air:true});
+  add('緩速石板','限速','緩','#306da4',100,2.5,1,'永久減速 15%','命中後減速 15% 至離場，受抗緩影響，同類效果不累加。',{permanentSlow:.15});
+  add('毒藤石板','耗損','毒','#548132',20,3,.85,'減速 25%','減速 25% 並中毒 6 秒，每 2 秒扣 20 生命。重複命中延長時間。',{poison:20});
+  add('範圍石板','整批','範','#ac682e',15,4,.45,'範圍攻擊','擊中目標與周圍 2 格的地面敵人。',{splash:2});
+  add('滯留石板','停留','留','#8655ac',160,3,3.5,'震暈 1.5 秒','傷害為 160 加上每次擊退 20。使目標震暈 1.5 秒。',{stun:1.5});
+  add('蛋白石脈板','加速','脈','#167b68',80,2.5,.8,'攻速 +10%','3.13 格內寶石攻速提高 10%，可與蛋白石寶石光環共存。',{aura:'haste',values:[.1],auraRange:3.13});
+  add('法術石板','分流','法','#904760',30,4,.85,'30% 施法','命中有 30% 機率發動爆破、冰霜或連鎖，額外傷害 120。',{maxDamage:40,spellChance:.30,spellPower:120});
+  add('傷害石板','增產','傷','#bc5a21',0,3.5,1,'傷害 +10%','傷害為波次 × 20 加擊退數 × 10。3.13 格內寶石攻擊與毒傷提高 10%。',{aura:'power',values:[.1],auraRange:3.13});
+  add('遠古石板','攔截','古','#8152ad',0,3.5,5,'震暈與扣甲','可對空。傷害為波次 × 50，加上擊退數乘以每擊隨機的 5 到 120。震暈 2.5 秒並扣甲 12 點。',{air:true,stun:2.5,armorCut:12});
+  add('幽靈石板','連件','幽','#227777',200,3,.75,'連擊 +35','連續攻擊同一目標，每次追加 35 傷害，轉換目標後重算。3.13 格內寶石攻速提高 10%。',{volleyBonus:35,aura:'haste',values:[.1],auraRange:3.13});
+  add('遺跡石板','調度','遺','#8c4068',100,5,.75,'45% 施法','可對空。命中有 45% 機率發動爆破、冰霜或連鎖，額外傷害 250。',{air:true,spellChance:.45,spellPower:250});
+  add('毒蛇石板','累進','蛇','#508035',30,4,.55,'成長光環','噴濺 2 格。3.13 格內每秒造成 50 傷害，寶石增傷從 10% 起，每擊退 10 名提高 5 個百分點，上限 60%。',
+    {splash:2,aura:'power',values:[.1],auraRange:3.13,zoneDps:50,zoneRange:3.13});
+  // A grade-III core and one grade-II complement must be two distinct
+  // physical draws. Use the same gem alphabet as the special tower recipes.
+  const gemIndex=c=>'RSETADQO'.indexOf(c);
+  const cores=['AEOR','SEQD','ETOQ','RTAR','TSA','OTR','QDA','DSD'];
+  const patterns=cores.flatMap(([core,...others],i)=>others.map(c=>({
+    slab:12+i,rank:1,needs:[gemIndex(core),gemIndex(c)],grades:[3,2]
+  })));
+  const fusions=[[12,16],[13,17],[14,18],[15,19]].map((needs,i)=>({slab:i+20,needs}));
+  const allFusions=fusions.concat(legacyFusions);
+  const viperBonus=r=>(10+5*Math.min(10,Math.floor((r.kills||0)/10)))/100;
   function pulse(r,wave){
     const s=slabs[r.slab],k=r.rank-1;
-    const age=Math.min(60,Math.max(0,wave-1));
-    return {damage:Math.round(s.damage[k]*(1+.020*age*age)),delay:s.delay,radius:s.ranges[k]};
+    if(!s.modern){
+      const age=Math.min(60,Math.max(0,wave-1));
+      return {damage:Math.round(s.damage[k]*(1+.020*age*age)),delay:s.delay,radius:s.ranges[k]};
+    }
+    const kills=r.kills||0,n=Math.max(1,wave||1);
+    let damage=s.damage[0];
+    if(r.slab===16)damage+=kills*20;
+    if(r.slab===19)damage=n*20+kills*10;
+    if(r.slab===20)damage=n*50+kills*5;
+    const maxDamage=r.slab===20?n*50+kills*120:s.maxDamage||damage;
+    return {modern:true,damage,maxDamage,delay:s.delay,radius:s.ranges[0],
+      air:!!s.air,splash:s.splash||0,stun:s.stun||0,armorCut:s.armorCut||0,
+      permanentSlow:s.permanentSlow||0,poison:s.poison||0,volleyBonus:s.volleyBonus||0,
+      spellChance:s.spellChance||0,spellPower:s.spellPower||0,zoneDps:s.zoneDps||0,
+      zoneRange:s.zoneRange||0,auraRange:s.auraRange||0}
+  }
+  function description(r,wave){
+    const s=slabs[r.slab];
+    if(!s.modern)return s.desc;
+    if(r.slab===23)return s.desc+' 目前增傷 '+Math.round(viperBonus(r)*100)+'%。';
+    if(s.spellChance)return s.desc+' 三種效果等機率，分別波及周圍 2 格、減速 40% 持續 2 秒、最多命中 3 名。';
+    return s.desc
   }
   const research=[
     {name:'強化火力',alias:'產能',code:'攻',color:'#bc5a21',desc:'提高所有寶石的攻擊與毒傷',values:[.08,.16,.25],costs:[115,205,310]},
@@ -44,11 +87,12 @@ const Forge=(()=>{
   const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
   const funds=n=>Number.isSafeInteger(n)&&n>=0;
   const hybrid=t=>!!t&&valid(t.type,20)&&t.type>=8&&valid(t.level,6)&&t.level>0;
-  const engraved=r=>r&&valid(r.slab,slabs.length-1)&&valid(r.rank,3)&&r.rank>0;
+  const engraved=r=>r&&valid(r.slab,slabs.length-1)&&valid(r.rank,slabs[r.slab].modern?1:3)&&r.rank>0;
   const fields=new WeakMap();
 
   function init(g){
     Gems.migrateQuality(g);
+    if(/^s[.]\d+$/.test(g.watch))delete g.watch;
     // Existing slates and paid refinements remain useful after migration.
     if(funds(g.shards)&&!funds(g.legacyShards))g.legacyShards=g.shards;
     delete g.shards;delete g.shardWave;delete g.shardGain;
@@ -99,7 +143,7 @@ const Forge=(()=>{
   function fusionOptions(g,r){
     if(!mutable(g)||!engraved(r)||!g.rocks.includes(r))return [];
     const out=[];
-    fusions.forEach(({slab,needs},fusionIndex)=>{
+    allFusions.forEach(({slab,needs},fusionIndex)=>{
       const i=needs.indexOf(r.slab);
       if(i<0)return;
       for(const other of g.rocks){
@@ -134,9 +178,9 @@ const Forge=(()=>{
         if(!engraved(r))continue;
         const slab=slabs[r.slab],rank=r.rank-1;
         if(!slab.aura)continue;
-        const zone={x:r.x,y:r.y,r2:slab.ranges[rank]**2};
+        const zone={x:r.x,y:r.y,r2:(slab.auraRange||slab.ranges[rank])**2};
         const target=slab.aura==='slow'||slab.aura==='shred'?enemies:allies;
-        target.push({...zone,aura:slab.aura,value:slab.values[rank]});
+        target.push({...zone,aura:slab.aura,value:slab.values[rank],viper:r.slab===23?r:null});
         if(slab.reach)allies.push({...zone,aura:'reach',value:slab.reach[rank]});
       }
       cache={rocks:g.rocks,count:g.rocks.length,allies,enemies};
@@ -161,7 +205,7 @@ const Forge=(()=>{
       if(!within(s,t))continue;
       if(s.aura==='haste')haste=Math.max(haste,s.value);
       else if(s.aura==='reach')reach=Math.max(reach,s.value);
-      else power=Math.max(power,s.value);
+      else power=Math.max(power,s.viper?viperBonus(s.viper):s.value);
     }
     const mastery=t.mastery||0;
     const damage=1+bonus(g,0)+power+.20*mastery;
@@ -169,5 +213,5 @@ const Forge=(()=>{
     return {...base,damage:Math.round(base.damage*damage),poison:Math.round(base.poison*damage),
       delay:base.delay/speed,range:base.range*(1+bonus(g,2)+reach)+.25*mastery};
   }
-  return {slabs,patterns,fusions,fusionOptions,fuse,pulse,engraved,research,init,study,cost,improve,evoPrices,evoCost,evolve,stats,field};
+  return {slabs,patterns,fusions,legacyFusions,fusionOptions,fuse,pulse,description,engraved,research,init,study,cost,improve,evoPrices,evoCost,evolve,stats,field};
 })();

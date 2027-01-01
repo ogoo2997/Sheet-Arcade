@@ -1,14 +1,29 @@
 const Gems=(()=>{
   'use strict';
+  // Between the two endpoint distributions, ramp the odds for our shorter
+  // campaign. Each step improves at least one grade without hurting higher odds.
   const oddsTable=[
-    [85,15, 0, 0,0],
-    [60,37, 3, 0,0],
-    [32,50,17, 1,0],
-    [12,40,40, 8,0],
-    [ 3,23,50,23,1],
-    [ 0, 7,45,43,5]
+    [100, 0, 0, 0, 0],
+    [ 80,20, 0, 0, 0],
+    [ 60,37, 3, 0, 0],
+    [ 44,45,11, 0, 0],
+    [ 32,48,19, 1, 0],
+    [ 22,42,31, 5, 0],
+    [ 12,39,38,10, 1],
+    [  4,34,36,22, 4],
+    [  0,30,30,30,10]
   ];
-  const prices=[85,150,245,330,365];
+  const maxQuality=oddsTable.length-1;
+  const prices=Array.from({length:maxQuality},(_,i)=>20+30*i);
+  function migrateQuality(g){
+    if(g.qualityVersion!=null||!Number.isInteger(g.quality))return;
+    // Match the earlier six-step scale by investment. Do not reroll any
+    // saved draws, including a hand taken back before the first placement.
+    const old=g.quality;
+    g.quality=[0,2,4,6,7,8][old]??old;
+    if(Array.isArray(g.goals))g.goals=g.goals.map(id=>id==='q.'+old?'q.'+g.quality:id);
+    g.qualityVersion=1;
+  }
   // Recipe order is used for bookmarks. Tower IDs are independent of that order.
   const R=0,S=1,E=2,T=3,A=4,D=5,Q=6,O=7;
   const recipe=(type,needs,grades)=>({type,level:3,needs,grades});
@@ -34,7 +49,7 @@ const Gems=(()=>{
   // A first hand of air-only gems cannot earn any gold on the ground wave.
   const rerollCost=g=>g.wave===0&&fullHand(g)&&g.draft.every(t=>t.type===A)?0:26+4*g.quality;
   function init(g,seed){
-    g.quality=0;
+    g.quality=0;g.qualityVersion=1;
     g.draws=[];
     g.seed=Number.isFinite(seed)?seed>>>0:Math.floor(Math.random()*4294967296);
     return true;
@@ -85,7 +100,7 @@ const Gems=(()=>{
   }
   function quality(g){
     const cost=qualityCost(g);
-    if(g.phase!=='build'||g.draft.length||!cost||g.cash<cost)return false;
+    if(g.phase!=='build'||g.draft.length||!cost||!Number.isSafeInteger(g.cash)||g.cash<cost)return false;
     g.cash-=cost;
     g.quality++;
     return true;
@@ -125,7 +140,10 @@ const Gems=(()=>{
       const offer={kind,type:anchor.type,level:anchor.level+gain,parts};
       const mastery=Math.max(...parts.map(p=>p.mastery||0));
       if(mastery)offer.mastery=mastery;
-      if(anchor.type>=8&&parts.some(p=>p.evolved===true))offer.evolved=true;
+      if(anchor.type>=8){
+        if(parts.some(p=>p.evolved===2))offer.evolved=2;
+        else if(parts.some(p=>p.evolved===true))offer.evolved=true;
+      }
       out.push(offer);
     }
     if(anchor.level<6)for(const p of peers)merge('pair',1,p);
@@ -177,7 +195,7 @@ const Gems=(()=>{
     const consume=new Set(valid.parts),draftPick=g.draft.some(p=>consume.has(p));
     const result=stone(anchor.x,anchor.y,valid);
     if(valid.mastery)result.mastery=valid.mastery;
-    if(valid.evolved)result.evolved=true;
+    if(valid.evolved)result.evolved=valid.evolved;
     result.kills=valid.parts.reduce((n,t)=>n+t.kills,0);
     result.target=anchor.target;
     g.rocks.push(...g.towers.filter(t=>t!==anchor&&consume.has(t)).map(rock));
@@ -192,15 +210,15 @@ const Gems=(()=>{
   function slabOptions(g,anchor){
     if(!fullHand(g)||!g.draft.includes(anchor)||typeof Forge==='undefined')return [];
     const offers=[];
-    Forge.patterns.forEach(({slab,rank,needs},patternIndex)=>{
-      const at=needs.indexOf(anchor.type);
+    Forge.patterns.forEach(({slab,rank,needs,grades},patternIndex)=>{
+      const at=needs.findIndex((type,i)=>type===anchor.type&&anchor.level===grades[i]);
       if(at<0)return;
       // The entire hand becomes rock. Duplicate copies of any ingredient
       // therefore lead to one identical result at the same chosen anchor.
       const parts=[anchor];
       for(let i=0;i<needs.length;i++){
         if(i===at)continue;
-        const part=g.draft.find(p=>p.type===needs[i]&&!parts.includes(p));
+        const part=g.draft.find(p=>p.type===needs[i]&&p.level===grades[i]&&!parts.includes(p));
         if(!part)return;
         parts.push(part);
       }
@@ -231,6 +249,6 @@ const Gems=(()=>{
     g[field]=next;g.path=path;
     return true;
   }
-  return {init,place,undo,keep,reroll,quality,qualityCost,rerollCost,odds,recipes,
+  return {init,place,undo,keep,reroll,quality,qualityCost,rerollCost,odds,maxQuality,migrateQuality,recipes,
     options,combine,canDowngrade,downgrade,slabOptions,castSlab,remove};
 })();

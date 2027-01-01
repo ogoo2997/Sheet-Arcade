@@ -30,7 +30,8 @@ function renderGrid(){
   }else if(t?.slab!=null){
    const s=Forge.slabs[t.slab];cl+=' stone engraved';desc=slabTitle(t);
    styleText='--hue:'+s.color+';';
-   content=deep()?'8'+t.slab+t.rank:'<span>'+word(s.alias[0],s.code)+'</span><i style="width:'+t.rank*30+'%"></i>'
+   content=deep()?(s.modern?'9'+t.slab:'8'+t.slab+t.rank):'<span>'+word(s.alias[0],s.code)+'</span>'+
+     (s.modern?'':'<i style="width:'+t.rank*30+'%"></i>')
   }else if(t){
    cl+=' stone';desc='原石';content=deep()?'0':isPlay()?'<svg viewBox="0 0 28 24" width="24" height="21"><path d="M1 16L5 7 15 2 23 7 27 16 22 21 5 21Z" fill="#879294"/><path fill="#bac2bf" d="M5 7 15 2 23 7 15 11Z"/><path fill="#a5b0ad" d="M1 16 5 7 15 11 9 17Z"/><path fill="#64737a" d="M9 17 26 15 22 21 5 21Z"/></svg>':'<span>封</span>'
   }else if(seg&&opts.flow){
@@ -64,7 +65,7 @@ function formula(){
   if(t?.type!=null){
    const f=towerStats(t);
    value=gemTitle(t)+'　｜　'+traitOf(t)+'　｜　'+word('處理量','傷害')+' '+f.damage+'　'+word('範圍','射程')+' '+fixed(f.range)+' 格　間隔 '+fixed(f.delay,3)+' 秒'
-  }else if(t?.slab!=null)value=slabTitle(t)+'　｜　'+slabEffect(Forge.slabs[t.slab],t.rank);
+  }else if(t?.slab!=null)value=slabTitle(t)+'　｜　'+slabEffect(Forge.slabs[t.slab],t.rank,t);
   else if(t)value=word('封存格，點選可拆除。','石牆可以拆除。石板只能使用本波的五顆寶石製作。');
   else if(stopAt(x,y)>=0)value='固定節點，必須保持暢通。';
   if(deep())value='=SUMIF(取樣清單!B:B,"'+coord(x,y)+'",取樣清單!F:F)'
@@ -104,10 +105,11 @@ function rangePaint(){
  }
  const t=hover&&anyAt(hover.x,hover.y)||selection;
  if(t?.type==null&&t?.slab==null)return;
- const s=Forge.slabs[t.slab],stats=s?null:TD.effective(g,t),r=s?s.ranges[t.rank-1]:stats.range,col=s?s.color:tints[t.type];
+ const s=Forge.slabs[t.slab],stats=s?Forge.pulse(t,waveView()):TD.effective(g,t);
+ const r=s?stats.radius:stats.range,col=s?s.color:tints[t.type];
  ctx.save();ctx.beginPath();ctx.ellipse(X(t.x),Y(t.y),r*cw,r*ch,0,0,Math.PI*2);
  ctx.fillStyle=col+'0e';ctx.fill();ctx.setLineDash([5,4]);ctx.strokeStyle=col+'a6';ctx.lineWidth=1.3;ctx.stroke();
- if(isPlay()&&stats){
+ if(isPlay()){
   const radii=new Set([stats.auraRange,stats.armorRange,stats.zoneRange,stats.outerRange]);
   for(const radius of radii){
    if(!(radius>0))continue;
@@ -166,7 +168,7 @@ function paint(){
   const label=e.air&&e.type===0?word('空','翼'):isPlay()?['兵','快','甲','群','王','盾','生','突'][e.type]:['普','急','重','小',cw<30?'專':'專車','保','回','限'][e.type];
   rect(x-w/2,y-h/2,w,h,isPlay()?5:3,isPlay()?color:fill,color);
   ctx.fillStyle=isPlay()?'white':color;ctx.font='bold '+Math.round(Math.min(h*.64,14,w*(label.length===2?.43:.8)))+'px "Microsoft JhengHei",sans-serif';ctx.fillText(label,x,y-1);
-  const weakened=e.armorCut>0||e.fieldCut>0||e.markTime>0||e.shred>0;
+  const weakened=e.armorCut>0||e.fieldCut>0||e.slateCut>0||e.markTime>0||e.shred>0;
   if(isPlay()&&(e.stun>0||weakened||e.burn>0)){
    const status=e.stun>0?'#f6ac16':weakened?'#bd36b1':'#f35412';
    rect(x-w/2-1.5,y-h/2-1.5,w+3,h+3,4,null,status)
@@ -181,7 +183,8 @@ function paint(){
   ctx.save();ctx.globalAlpha=Math.min(1,2-2*u);ctx.font='bold 13px "Segoe UI",sans-serif';
   const income=e.kind==='kill'||e.kind==='bonus';
   const val=e.kind==='skill'?e.value:(income?'+':'−')+e.value;
-  ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(val,x,y);ctx.fillStyle=e.kind==='skill'?tints[e.type]:income?'#08754a':'#bd322e';ctx.fillText(val,x,y);ctx.restore()
+  const tint=e.slab!=null?Forge.slabs[e.slab]?.color:tints[e.type];
+  ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(val,x,y);ctx.fillStyle=e.kind==='skill'?tint||'#304f56':income?'#08754a':'#bd322e';ctx.fillText(val,x,y);ctx.restore()
  }
 }
 function tileEvent(e){const el=e.target.closest('[data-k]');if(!el)return null;const k=+el.dataset.k;return {x:k%TD.W,y:Math.floor(k/TD.W)}}

@@ -10,6 +10,15 @@
 .cutChip em{font-size:10px;font-style:normal;color:#718078}
 .cutChip.match,.cutChip.match em{background:#e4f6eb;color:#176447;border-color:#9bcdb3}
 .cutChip.high,.cutChip.high em{background:#fff4d6;color:#7c4b07;border-color:#d9be7d}
+.cutChip.low,.cutChip.low em{background:#fff2ec;color:#913a23;border-color:#e8bba7}
+.slateIntro{padding:9px 10px;background:#f6f8f7;border-bottom:1px solid #e0e7e3}
+.slateIntro>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.slateIntro span:not(.stamp){margin-left:auto;color:#465e52;font-size:12px}
+.slateIntro .stamp{width:21px;height:21px;font-size:12px}
+.slateIntro small,.labSelect .offername small{display:block;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.slateCount{font-size:12px;color:#53665d}
+.cutRow.slateRow{min-height:41px;padding-block:5px}
+@media(min-width:761px){.cutRow.slateRow{grid-template-columns:90px 1fr auto}}
 .cutControls{gap:6px}
 .cutControls button,.cutRow button.primary,.cutChoices button{border:1px solid var(--hair);font-size:12px;padding:6px 9px}
 .cutControls button:last-child{min-width:86px}

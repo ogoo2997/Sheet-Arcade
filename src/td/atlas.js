@@ -8,25 +8,32 @@ function recipeToolbar(){
  (catalogType>=0?btn('lab:skill:'+catalogType,'',word('查規格','看技能'),'drill'):'')+'</div>'+
  (catalogType>=0&&catalogType<8?headline('材料用途　·　'+towerName(catalogType),'僅顯示使用此材料的複合配方'):'')
 }
+// Keep the engine's original indices even when some older pairs are hidden.
+const legacyPairs=()=>Forge.legacyFusions.filter(p=>g.rocks.some(r=>p.needs.includes(r.slab)));
 function plateTabs(fused){
  return '<div class="atlasTabs">'+atlasTab('lab:slab',word('本批加工','當波製作')+' '+Forge.patterns.length,!fused)+
- atlasTab('lab:fusion',word('模組配對','二次合成')+' '+Forge.fusions.length,fused)+'</div>'
+ atlasTab('lab:fusion',word('模組配對','二次合成')+' '+(Forge.fusions.length+legacyPairs().length),fused)+'</div>'
 }
 function fusionPage(){
- const rows=Forge.fusions.map(({needs,slab},i)=>{
-  const result=Forge.slabs[slab],counts=needs.map(n=>g.rocks.filter(r=>r.slab===n).length);
+ const legacy=legacyPairs();
+ const row=spec=>{
+  const {needs,slab}=spec,result=Forge.slabs[slab];
+  const i=result.modern?Forge.fusions.indexOf(spec):Forge.fusions.length+Forge.legacyFusions.indexOf(spec);
+  const counts=needs.map(n=>g.rocks.filter(r=>r.slab===n).length);
   const materials=needs.map((n,j)=>{
    const s=Forge.slabs[n];
    return '<span class="'+(counts[j]?'owned':'')+'">'+stamp(s)+slabName(s)+' × '+counts[j]+'</span>'
   }).join(' + ');
-  const enough=counts.every(n=>n>0);
-  return '<div class="pairRow"><b>'+stamp(result)+slabName(result)+'</b><div><div class="pairNeeds">'+materials+'</div><small>'+
-   word(result.alias+'　·　'+slabEffect(result,1),result.desc)+'</small></div>'+
+  const enough=counts.every(n=>n>0),preview={slab,rank:1,kills:0};
+  const skill=result.modern?slabSkill(preview):word(result.alias,result.desc);
+  return '<div class="pairRow"><b>'+stamp(result)+slabName(result)+'</b><div><div class="pairNeeds">'+materials+'</div>'+
+   (result.modern?'<small>'+slabNumbers(preview)+'</small>':'')+(skill?'<small>'+skill+'</small>':'')+'</div>'+
    btn('link:pick:'+i,'',!enough?'材料不足':canEdit()?'選擇保留格':'僅供查閱',enough?'primary':'',disabled(!enough||!canEdit()))+'</div>'
- }).join('');
- const built=g.rocks.filter(r=>r.slab>=8);
- return plateTabs(true)+'<p class="labHint">兩塊已製作的'+word('模組','石板')+'可以配對，取平均等級、無條件進位。自行指定保留格，兩格都繼續擋路，合計原有'+word('處理量','擊退數')+'。</p>'+
- headline('二次合成','材料旁的數字為目前持有量')+rows+
+ };
+ const built=g.rocks.filter(r=>Forge.slabs[r.slab]?.fused||(r.slab>=8&&r.slab<12));
+ return plateTabs(true)+'<p class="labHint">使用兩座指定的'+word('模組','石板')+'。先選成品保留格，兩格的'+word('處理量','擊退數')+'相加，另一格變回'+word('封存格','石牆')+'。確認前可查看合成後的數值。</p>'+
+ headline(word('模組配對','二次合成'),word('數量為目前持有量','材料數為目前持有量 · 預覽以本波零擊退計算'))+Forge.fusions.map(row).join('')+
+ (legacy.length?headline('舊版配對','限舊版互配，等級取平均後無條件進位')+legacy.map(row).join(''):'')+
  (built.length?headline('已完成',built.length+' 個')+'<div class="slabIndex">'+built.map(r=>btn('lab:locate:'+key(r.x,r.y),'',stamp(Forge.slabs[r.slab])+pos(r)+'　'+slabTitle(r))).join('')+'</div>':'')
 }
 function fuseAction(action,id,k){
@@ -34,19 +41,19 @@ function fuseAction(action,id,k){
  const at=n=>g.rocks.find(r=>key(r.x,r.y)===+n&&Forge.engraved(r));
  const list=(title,tip,rows)=>popup(title,'<div class="atlasTabs">'+btn('lab:fusion','left','返回配對表')+'</div><p class="labHint">'+tip+'</p><div class="pairChoices">'+rows.join('')+'</div>','wide labSelect');
  if(action==='pick'){
-  const spec=Forge.fusions[+id];if(!spec)return;
+  const spec=Forge.fusions.concat(Forge.legacyFusions)[+id];if(!spec)return;
   const matches=g.rocks.filter(r=>spec.needs.includes(r.slab)&&Forge.fusionOptions(g,r).length);
   if(!matches.length)return openLab('fusion');
   return list('選擇保留格','成品「'+slabName(Forge.slabs[spec.slab])+'」會留在你指定的位置。下一步再選另一格。',matches.map(r=>
-   btn('link:from:'+key(r.x,r.y),'',stamp(Forge.slabs[r.slab])+'<strong>'+pos(r)+'</strong>'+slabTitle(r)+'<em>保留此格 ›</em>')))
+   btn('link:from:'+key(r.x,r.y),'',stamp(Forge.slabs[r.slab])+'<strong>'+pos(r)+'</strong>'+slabTitle(r)+' · '+word('已處理','擊退')+' '+(r.kills||0)+'<em>保留此格 ›</em>')))
  }
  const r=at(id);if(!r)return;
  const options=Forge.fusionOptions(g,r);
  if(action==='from'){
   if(!options.length)return openLab('fusion');
   return list('確認合成　·　保留 '+pos(r),slabTitle(r)+' 將留在 '+pos(r)+' 進行合成。下方選定的材料格會變回普通'+word('封存格','石牆')+'。',options.map(o=>{
-   const t=o.parts[1],pulse=Forge.pulse(o,waveView()),s=Forge.slabs[o.slab];
-   return btn('link:commit:'+id+':'+key(t.x,t.y),'',stamp(s)+'<span><b>'+slabTitle(o)+'</b><small>'+slabEffect(s,o.rank)+'　·　'+word('產量','脈衝')+' '+pulse.damage+' / '+pulse.delay+' 秒</small><small>消耗 '+pos(t)+'　'+slabTitle(t)+'</small></span><em>確認合成</em>')
+   const t=o.parts[1],s=Forge.slabs[o.slab],preview={...o,kills:(r.kills||0)+(t.kills||0)},skill=slabSkill(preview);
+   return btn('link:commit:'+id+':'+key(t.x,t.y),'',stamp(s)+'<span><b>'+slabTitle(o)+'　·　'+word('合計處理','合計擊退')+' '+preview.kills+'</b><small>'+slabNumbers(preview)+'</small>'+(skill?'<small>'+skill+'</small>':'')+'<small>消耗 '+pos(t)+'　'+slabTitle(t)+'</small></span><em>確認合成</em>')
   }))
  }
  if(action!=='commit')return;
@@ -55,7 +62,7 @@ function fuseAction(action,id,k){
  const before=snapshot();
  if(!Forge.fuse(g,r,offer))return;
  g.memo=before;dialog.close();resetPointer();refresh();inspect(r);
- toast(pos(r)+'　'+slabTitle(r)+'　·　'+pos(t)+' 已回復石牆')
+ toast(pos(r)+'　'+slabTitle(r)+'　·　'+pos(t)+word(' 已封存',' 已回復石牆'))
 }
 function skillPage(){
  const specific=skillType>=0, rows=TD.types.map((v,i)=>{

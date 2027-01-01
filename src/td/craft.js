@@ -1,8 +1,8 @@
 // Recipes describe requirements. Only the engine can validate a particular set
 // of pieces and commit it, after the player picks the destination and materials.
 function craftSpec(id){
- if(typeof id!=='string'||!/^([rs])\.(0|[1-9]\d?)$/.test(id))return null;
- const index=Number(id.slice(2)),plate=id[0]==='s';
+ if(typeof id!=='string'||!/^([rb])\.(0|[1-9]\d?)$/.test(id))return null;
+ const index=Number(id.slice(2)),plate=id[0]==='b';
  const recipe=(plate?Forge.patterns:TD.recipes)[index];
  if(!recipe)return null;
  return {id,index,plate,recipe,title:plate?slabTitle(recipe):tag(recipe)}
@@ -20,7 +20,11 @@ function materialState(spec){
  const spare=pool.slice().sort((a,b)=>a.level-b.level);
  for(const m of matches.filter(m=>!m.matched&&m.level).sort((a,b)=>b.level-a.level)){
   const i=spare.findIndex(t=>t.type===m.type&&t.level>m.level&&!t.mastery);
-  if(i>=0){spare.splice(i,1);m.status='high'}
+  if(i>=0){m.alternate=spare.splice(i,1)[0];m.status='high'}
+ }
+ if(plate)for(const m of matches.filter(m=>m.status==='missing')){
+  const i=spare.findIndex(t=>t.type===m.type&&t.level<m.level);
+  if(i>=0){m.alternate=spare.splice(i,1)[0];m.status='low'}
  }
  const count=matches.filter(m=>m.matched).length;
  const ready=canEdit()&&count===matches.length&&(g.phase==='pick'||(!plate&&matches.every(m=>!isDraft(m.matched))));
@@ -29,8 +33,8 @@ function materialState(spec){
 const formatPart=m=>isPlay()&&m.level?gemCode(m):towerName(m.type)+(m.level?' '+rank(m.level):'');
 function materialChips(matches){
  return matches.map(m=>{
-  const state=m.status==='match'?'齊':m.status==='high'?'可降':'缺';
-  const label=towerName(m.type)+(m.level?' '+rank(m.level):'')+(m.matched?'　'+pos(m.matched):'');
+  const state=m.status==='match'?'齊':m.status==='high'?'可降':m.status==='low'?'偏低':'缺';
+  const label=towerName(m.type)+(m.level?' '+rank(m.level):'')+(m.matched?'　'+pos(m.matched):m.alternate?'　現有 '+formatPart(m.alternate)+' · '+pos(m.alternate):'');
   return '<span class="cutChip '+m.status+'" title="'+label+'">'+jewel(m.type,15)+formatPart(m)+'<em>'+state+'</em></span>'
  }).join('')
 }
@@ -41,14 +45,14 @@ function watchSummary(){
  return btn('cut:watchView','',icon('flag',15)+'<b>'+spec.title+'</b><small>'+(ready?'可製作':count+' / '+matches.length)+'</small><span class="cutParts">'+materialChips(matches)+'</span>','cutWatch')
 }
 function slateShortcut(){
- const count=g.phase==='pick'?Forge.patterns.filter((_,i)=>materialState(craftSpec('s.'+i)).ready).length:0;
+ const count=g.phase==='pick'?Forge.patterns.filter((_,i)=>materialState(craftSpec('b.'+i)).ready).length:0;
  return btn('lab:slab','batch',word('本批加工','石板配方')+'　B'+(count?'　·　可製作 '+count:''),'wideBtn '+(count?'enhance':''))
 }
 function specControls(spec,state){
  const on=g.watch===spec.id;
  const missing=state.matches.filter(m=>m.status!=='match');
  const cuttable=missing.length&&missing.every(m=>m.status==='high')&&trimChoices(spec).length;
- const absent=missing.filter(m=>m.status==='missing').length;
+ const absent=missing.filter(m=>m.status!=='high').length;
  const text=state.ready?'選擇位置':cuttable?'調整等級':absent?'缺 '+absent+' 顆':missing.length?'待調整':canEdit()?'待取滿':'整備時開放';
  return '<div class="cutControls">'+btn('cut:watch:'+spec.id,'',on?'已標記':'標記',on?'marked':'','aria-pressed="'+on+'"')+
  btn((cuttable?'cut:lowerFor:':'cut:choose:')+spec.id,'',text,state.ready?'primary':cuttable?'marked':'pending',disabled(!state.ready&&!cuttable))+'</div>'
@@ -88,38 +92,48 @@ function gemsPage(){
  (isPlay()?'<p class="cutGuide">'+arr(6,i=>rank(i+1)+' '+gradeNames[i+1]).join('　')+'</p>':'')+
  '<div class="basicIndex">'+TD.types.slice(0,8).map((t,i)=>'<div>'+jewel(i,22)+'<div><b>'+towerName(i)+(isPlay()?' · '+gemLetters[i]:'')+'</b><small>'+descOf(i)+'</small></div></div>').join('')+'</div>'
 }
-function slateRow(spec){
- const {recipe:r}=spec,s=Forge.slabs[r.slab],state=materialState(spec),p=Forge.pulse(r,waveView());
- const effect=slabEffect(s,r.rank);
- return '<div class="cutRow '+(state.ready?'complete':'')+'"><div class="cutName">'+stamp(s)+'<div><b>'+spec.title+'</b><small>'+effect+'</small><small>'+word('產量','脈衝')+' '+p.damage+' / '+p.delay+' 秒</small></div></div>'+
- '<div class="cutParts">'+materialChips(state.matches)+'</div>'+specControls(spec,state)+'</div>'
-}
-function slabPage(){
- const stones=g.rocks.filter(r=>r.slab!=null);
- const hand=arr(5,i=>{
-  const t=g.draft[i];
-  return t?'<span>'+jewel(t.type,18)+towerName(t.type)+'</span>':'<span class="noSlot">—</span>'
- }).join('');
- const patterns=Forge.patterns.map((_,i)=>craftSpec('s.'+i));
- const current=patterns.filter(v=>materialState(v).ready);
- const inventory=stones.map(r=>btn('lab:locate:'+key(r.x,r.y),'',stamp(Forge.slabs[r.slab])+pos(r)+'　'+slabTitle(r),r===selection?'pinned':'')).join('');
- return plateTabs(false)+'<p class="labHint">'+word('僅採計本批的五筆樣品，依品種製作一個模組，其他格位封存。','只用當波五顆，集齊指定品種即可，等級不限。製作一座石板後，其餘四格變石牆。')+'</p>'+
- headline(word('本批取樣','本波寶石')+'　'+g.draft.length+' / 5',current.length?'可製作 '+current.length+' 項':g.phase==='pick'?'本批無符合配方':'取滿五顆後可選擇位置')+
- '<div class="cutHand">'+hand+'</div>'+
- (current.length?current.map(slateRow).join(''):'')+
- (inventory?headline(word('現有模組','現有石板')+'　'+stones.length,'點選查看')+'<div class="slabIndex">'+inventory+'</div>':'')+
- '<p class="cutGuide">'+word('下列產量會隨批次增加。每種組合均按實際用量計算。','所有石板都會週期攻擊範圍內的地面與飛行敵人。傷害隨波次成長，同類光環取最高值。')+'</p>'+
- Forge.slabs.map((s,i)=>{
-  const rows=patterns.filter(v=>v.recipe.slab===i&&!current.includes(v));
-  return rows.length?headline(slabName(s),word('依本批品種加工',s.desc))+rows.map(slateRow).join(''):''
+function slateRows(specs){
+ const groups=new Map();
+ for(const spec of specs){
+  const id=spec.recipe.slab;
+  if(!groups.has(id))groups.set(id,[]);
+  groups.get(id).push(spec)
+ }
+ return [...groups].map(([id,list])=>{
+  const s=Forge.slabs[id],preview=list[0].recipe;
+  const intro='<div class="slateIntro"><div>'+stamp(s)+'<b>'+slabName(s)+'</b><span>'+slabNumbers(preview)+'</span></div>'+
+   (isPlay()?'<small>'+slabSkill(preview)+'</small>':'')+'</div>';
+  return intro+list.map(spec=>{
+   const state=materialState(spec);
+   return '<div class="cutRow slateRow '+(state.ready?'complete':'')+'"><div class="slateCount">備齊 '+state.count+' / '+state.matches.length+'</div>'+
+    '<div class="cutParts">'+materialChips(state.matches)+'</div>'+specControls(spec,state)+'</div>'
+  }).join('')
  }).join('')
 }
+function slabPage(){
+ const stones=g.rocks.filter(Forge.engraved);
+ const hand=arr(5,i=>{
+  const t=g.draft[i];
+  return t?'<span title="'+pos(t)+'　'+tag(t)+'">'+jewel(t.type,18)+formatPart(t)+'</span>':'<span class="noSlot">—</span>'
+ }).join('');
+ const patterns=Forge.patterns.map((_,i)=>craftSpec('b.'+i));
+ const current=patterns.filter(v=>materialState(v).ready),remaining=patterns.filter(v=>!current.includes(v));
+ const inventory=stones.map(r=>btn('lab:locate:'+key(r.x,r.y),'',stamp(Forge.slabs[r.slab])+pos(r)+'　'+slabTitle(r),r===selection?'pinned':'')).join('');
+ const threshold=g.quality<2?word('品管升到 2 級才會出現 Ⅲ 階樣品。','品質升到 2 才有機會抽到 Ⅲ 階寶石。'):'';
+ const rule=word('從本批五筆中選出指定的 Ⅲ 階與 Ⅱ 階樣品，保留其中一格製作模組，其餘四格封存。','從當波五顆中湊齊指定的 Ⅲ 階和 Ⅱ 階各一顆。選其中一格製作石板，其餘四格變石牆。');
+ return plateTabs(false)+'<p class="labHint">'+threshold+rule+'</p>'+
+ headline(word('本批取樣','本波寶石')+'　'+g.draft.length+' / 5',current.length?'可製作 '+current.length+' 項':g.phase==='pick'?'本批無符合配方':'取滿五顆後可選擇位置')+
+ '<div class="cutHand">'+hand+'</div>'+slateRows(current)+
+ (inventory?headline(word('現有模組','現有石板')+'　'+stones.length,'點選查看')+'<div class="slabIndex">'+inventory+'</div>':'')+
+ '<p class="cutGuide">'+word('等級偏高時，取滿後可手動調降。','代碼的字母代表品種，數字代表等級。等級偏高時可手動調降。不同配方製作的同名石板，效果相同。')+'按「標記」追蹤材料。</p>'+
+ (remaining.length?headline(current.length?'其他配方':'全部配方',remaining.length+' 組　·　'+word('本批數值','本波數值'))+slateRows(remaining):'')
+}
 function offerList(t,filter='all'){
- const isSlate=filter==='slates'||filter.startsWith('s.');
+ const isSlate=filter==='slates'||filter.startsWith('b.');
  const raw=isSlate?TD.slabOptions(g,t):TD.options(g,t);
  return raw.map((o,index)=>({o,index,isSlate})).filter(({o})=>{
   if(filter==='all'||filter==='slates')return true;
-  if(isSlate)return 's.'+o.patternIndex===filter;
+  if(isSlate)return 'b.'+o.patternIndex===filter;
   if(o.kind==='recipe')return 'r.'+o.recipeIndex===filter;
   return 'p.'+t.type+'.'+t.level===filter
  })
@@ -139,25 +153,26 @@ function optionsBox(filter='all',page=0){
   const label=isSlate?slabTitle(o):tag(o);
   const action=isSlate?'cut:cast:'+index:'combine:'+index;
   const kind=isSlate?word('本批加工','石板'):{pair:'二合一',quad:'四合一',recipe:'複合'}[o.kind];
-  const s=Forge.slabs[o.slab],pulse=s&&Forge.pulse(o,waveView());
-  const info=isSlate?slabEffect(s,o.rank)+'　·　'+pulse.damage+' / '+pulse.delay+' 秒':traitOf(o);
+  const s=Forge.slabs[o.slab];
+  const info=isSlate?slabNumbers(o)+(isPlay()?'<br>'+slabSkill(o):''):traitOf(o);
   const use=o.parts.some(isDraft);
   const parts=o.parts.map(a=>'<span>'+jewel(a.type,16,a.evolved)+pos(a)+' '+(isPlay()&&a.type<8?gemCode(a)+' '+towerName(a.type):tag(a))+(a===t?' · 留':isDraft(a)?' · 本批':' · 成品')+'</span>').join('');
-  return '<button class="offer" data-action="'+action+'"><span class="offername">'+(s?stamp(s):jewel(o.type,26,o.evolved))+'<span><b>'+label+'</b><small>'+info+'</small></span>'+chip(kind)+'</span><span class="parts">'+parts+'</span><span class="cutCommit">'+(use?'本批其他格位變為石牆':'僅消耗上列成品，保留本批名額')+'　·　確認製作 '+icon('right',13)+'</span></button>'
+  return '<button class="offer" data-action="'+action+'"><span class="offername">'+(s?stamp(s):jewel(o.type,26,o.evolved))+'<span><b>'+label+'</b><small>'+info+'</small></span>'+chip(kind)+'</span><span class="parts">'+parts+'</span><span class="cutCommit">'+(use?word('本批其他格位封存','本批其他格位變為石牆'):'僅消耗上列成品，保留本批名額')+'　·　確認製作 '+icon('right',13)+'</span></button>'
  }).join('');
  const pager=list.length>8?btn('cut:page:'+filter+':'+(page-1),'left','上一頁','',disabled(page===0))+btn('cut:page:'+filter+':'+(page+1),'right','下一頁','',disabled(offset+8>=list.length)):'';
- popup('合成確認　·　'+pos(t),'<p>成品留在 <b>'+pos(t)+'</b>。點選下列方案會立即消耗材料。'+(isSlate?'這次製作會用掉整批五顆，不能另外保留一顆。':'其餘被消耗的成品將變為石牆。')+'</p>'+html+'<div class="endactions">'+pager+btn('close','','取消')+'</div>','wide labSelect')
+ popup('合成確認　·　'+pos(t),'<p>成品留在 <b>'+pos(t)+'</b>。點選下列方案會立即消耗材料。'+(isSlate?word('這次會用掉整批五筆，不能另外保留樣品。','這次製作會用掉整批五顆，不能另外保留一顆。'):word('其餘格位封存。','其餘被消耗的成品將變為石牆。'))+'</p>'+html+'<div class="endactions">'+pager+btn('close','','取消')+'</div>','wide labSelect')
 }
 // Offer only player-owned candidates, and leave all grade changes to an
 // explicit click. Recheck the live board so stale recipes cannot consume a gem.
 function trimChoices(spec){
- if(!spec||spec.plate||!canEdit())return [];
+ if(!spec||!canEdit()||(spec.plate&&g.phase!=='pick'))return [];
+ const pool=spec.plate?g.draft:g.towers.concat(g.draft);
  const {matches}=materialState(spec),items=[];
  for(const m of matches){
   if(m.status!=='high')continue;
-  for(const t of g.towers.concat(g.draft)){
+  for(const t of pool){
    if(t.type!==m.type||t.level<=m.level||!TD.canDowngrade(g,t)||items.some(o=>o.t===t&&o.level===m.level))continue;
-   const copies=g.towers.concat(g.draft).filter(p=>p.type===t.type&&p.level===t.level).length;
+   const copies=pool.filter(p=>p.type===t.type&&p.level===t.level).length;
    const reserved=matches.filter(x=>x.type===t.type&&x.level===t.level).length;
    if(copies>reserved)items.push({t,level:m.level})
   }
@@ -168,7 +183,7 @@ function trimBox(id){
  const spec=craftSpec(id),candidates=trimChoices(spec);
  if(!candidates.length)return;
  const buttons=candidates.map(({t,level})=>btn('cut:trim:'+id+':'+key(t.x,t.y)+':'+level,'',jewel(t.type,22)+'<span><b>'+pos(t)+'　'+tag(t)+' → '+rank(level)+'</b><small>'+(isDraft(t)?'本批樣品':'既有成品')+'　·　確認降級</small></span>')).join('');
- popup('調整材料　·　'+spec.title,'<p>選一顆材料降至配方指定的等級，不會自動合成。降級不退還費用，下一步操作前可按 Ctrl + Z 復原。</p><div class="cutChoices">'+buttons+'</div><div class="endactions">'+btn('lab:gems','left','返回配方')+'</div>','wide labSelect')
+ popup('調整材料　·　'+spec.title,'<p>選一顆材料降至配方指定的等級，不會自動合成。降級不退還費用，下一步操作前可按 Ctrl + Z 復原。</p><div class="cutChoices">'+buttons+'</div><div class="endactions">'+btn(spec.plate?'lab:slab':'lab:gems','left','返回配方')+'</div>','wide labSelect')
 }
 function cutAction(action,id,k,grade){
  if(action==='view'){
@@ -190,7 +205,7 @@ function cutAction(action,id,k,grade){
   if(!candidate)return;
   const {t,level}=candidate,before=snapshot();
   while(t.level>level)if(!TD.downgrade(g,t))return;
-  g.memo=before;refresh();openLab('gems',pos(t)+' 已降為 '+tag(t)+'。其他材料與保留名額不變。');return
+  g.memo=before;refresh();openLab(spec.plate?'slab':'gems',pos(t)+' 已降為 '+tag(t)+'。其他材料與保留名額不變。');return
  }
  if(action==='at'){
   const t=g.towers.concat(g.draft).find(t=>key(t.x,t.y)===+k);

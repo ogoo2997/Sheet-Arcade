@@ -3,8 +3,8 @@
 const fixed=(x,d=2)=>Number(x.toFixed(d));
 const amount=n=>n>=1e7?n.toExponential(2):n.toLocaleString('en-US');
 const percent=n=>fixed(n*100,1)+'%';
-const slabName=s=>word(s.alias+'模組',s.name);
-const slabTitle=r=>slabName(Forge.slabs[r.slab])+' '+rank(r.rank);
+const slabName=s=>(s.modern?'':'舊')+word(s.alias+'模組',s.name);
+const slabTitle=r=>slabName(Forge.slabs[r.slab])+(Forge.slabs[r.slab].modern?'':' '+rank(r.rank));
 const fundsLabel=()=>word('預算','金幣');
 const towerAction=t=>t.type<8?word('同級併件','同級合成'):Forge.cost(t)?word('複合升級','複合寶石升階'):word('已完成','已滿級');
 const nextTower=t=>({...t,level:t.level+1});
@@ -19,8 +19,21 @@ function towerStats(t){
  return {...s,speedBuff:haste,delay:s.delay/(1+haste)}
 }
 const slateCount=()=>g.rocks.filter(r=>r.slab!=null).length;
-function slabEffect(s,r){
+function slabNumbers(t){
+ const p=Forge.pulse(t,waveView());
+ const damage=p.maxDamage>p.damage?p.damage+'–'+p.maxDamage:p.damage;
+ const target=p.air||!p.modern?word('陸空','地空'):word('陸運','對地');
+ const mode=!p.modern?word('區域','脈衝'):p.splash?word('批量','噴濺'):word('單件','單體');
+ return target+mode+' '+damage+' / '+fixed(p.delay,3)+' 秒 · '+fixed(p.radius)+' 格'
+}
+function slabSkill(t){
+ const s=Forge.slabs[t.slab];
+ if(!isPlay())return s.modern?'':slabEffect(s,t.rank);
+ return s.modern?Forge.description(t,waveView()):slabEffect(s,t.rank)+' · '+s.desc
+}
+function slabEffect(s,r,t){
  const i=Forge.slabs.indexOf(s);
+ if(s.modern)return slabNumbers(t||{slab:i,rank:r,kills:0});
  const effect=word(['效率','產量','移速','阻力','保價','空運','半徑','回流','效率','產量','移速','阻力'][i],s.effect);
  return effect+' '+(s.negative?'−':'+')+percent(s.values[r-1])+'　·　'+s.ranges[r-1]+' 格'
 }
@@ -28,11 +41,10 @@ function rockDetail(t){
  const s=Forge.slabs[t.slab];
  const label=s?slabTitle(t):word('封存格','石牆');
  const head='<div class="rockblock">'+(s?stamp(s):icon('dots',22))+'<b>'+label+'</b></div>';
- const pulse=s&&Forge.pulse(t,waveView());
- const info=s?'<p class="intro">'+slabEffect(s,t.rank)+'<br>'+word('區域作業','範圍脈衝')+'　'+pulse.damage+' / '+pulse.delay+' 秒　·　'+word('已處理','擊退')+' <b id="tkills">'+(t.kills||0)+'</b></p>':
+ const info=s?'<p class="intro"><span id="slateStats">'+slabNumbers(t)+'</span><br>'+word('已處理','擊退')+' <b id="tkills">'+(t.kills||0)+'</b></p>':
  '<p class="intro">'+word('封存格可以免費清除。模組只在每批選樣時製作。','石牆可免費拆除。石板只能在每波五選一時製作。')+'</p>';
  const pairs=s?Forge.fusionOptions(g,t).length:0;
- return head+info+(s&&isPlay()?'<div class="effectText">'+s.desc+'</div>':'')+
+ return head+info+(s&&(isPlay()||!s.modern)?'<div id="slateSkill" class="effectText">'+slabSkill(t)+'</div>':'')+
  (s?btn(pairs?'link:from:'+key(t.x,t.y):'lab:fusion','branch',word('模組配對','石板二次合成')+(pairs?' ('+pairs+')':''),pairs?'wideBtn primary':'wideBtn enhance'):'')+
  btn('lab:slab','batch',word('本批加工','石板配方'),'wideBtn enhance')+
  btn('remove','wipe','拆除'+label,'wideBtn',disabled(!canEdit()))
@@ -121,9 +133,19 @@ function towerPage(){
  (rows||'<p class="labHint">'+word('完成指定品種及等級的配方，便可在此升階。','合出複合寶石後，可在此用金幣升階。')+'</p>')+
  btn('lab:gems','branch',word('查看分級配方','查看寶石配方')+'　C','wideBtn enhance')
 }
+function slabUpgrades(){
+ const stones=g.rocks.filter(Forge.engraved);
+ const rows=stones.map(t=>{
+  const pairs=Forge.fusionOptions(g,t).length,skill=slabSkill(t);
+  return '<div class="labRow towerRow '+(selection===t?'current':'')+'"><b>'+stamp(Forge.slabs[t.slab])+'<span>'+slabTitle(t)+'<small>'+pos(t)+'　'+word('已處理','擊退')+' '+(t.kills||0)+'</small></span></b><div>'+slabNumbers(t)+(skill?'<small>'+skill+'</small>':'')+'</div>'+
+   (pairs&&canEdit()?btn('link:from:'+key(t.x,t.y),'','配對 '+pairs,'primary'):btn('lab:locate:'+key(t.x,t.y),'','定位'))+'</div>'
+ }).join('');
+ return headline(word('模組配對','石板二次合成'),word('以現有模組配對','指定兩座石板合成，保留擊退數'))+rows+
+ btn('lab:fusion','branch',word('查看模組配對','查看石板二次合成')+'　J','wideBtn enhance')
+}
 function upgrades(){
- const towerSelected=g.towers.some(t=>t.type>=8);
- return towerSelected?towerPage()+researchPage():researchPage()+towerPage()
+ const towers=g.towers.some(t=>t.type>=8)?towerPage()+researchPage():researchPage()+towerPage();
+ return Forge.engraved(selection)?slabUpgrades()+towers:towers+slabUpgrades()
 }
 // Forecast only. Derive costs and odds through the same functions used at checkout.
 function budgetPage(){

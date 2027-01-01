@@ -50,20 +50,20 @@ test('Old saves keep paid slates and mastery without duplicating currency or cre
   assert(g.rocks.every(r=>r.slab===undefined&&r.rank===undefined));
 });
 
-test('All 24 same-hand patterns have usable, distinct ingredients and consume exactly one pick',()=>{
+test('All 20 same-hand grade pairs have usable, distinct ingredients and consume exactly one pick',()=>{
   const signatures=new Set();
-  assert.equal(Forge.slabs.length,12);
-  assert.equal(Forge.patterns.length,24);
+  assert.equal(Forge.slabs.filter(s=>s.modern).length,12);
+  assert.equal(Forge.patterns.length,20);
   assert.equal(Forge.fusions.length,4);
-  for(const [patternIndex,{slab,rank,needs}] of Forge.patterns.entries()){
+  for(const [patternIndex,{slab,rank,needs,grades}] of Forge.patterns.entries()){
     const g=make();
-    assert(slab<8);
+    assert(slab>=12&&slab<20);assert.equal(rank,1);assert.deepEqual(grades,[3,2]);
     assert.equal(needs.length,rank+1);
     assert(needs.every(id=>Number.isInteger(id)&&id>=0&&id<8));
-    const sig=needs.slice().sort().join(',');
+    const sig=needs.join(',');
     assert(!signatures.has(sig));
     signatures.add(sig);
-    g.draws=Array.from({length:5},(_,i)=>({type:needs[i]??0,level:1+i}));
+    g.draws=Array.from({length:5},(_,i)=>({type:needs[i]??0,level:grades[i]??1}));
     for(let i=1;i<=5;i++)assert(Gems.place(g,i,14));
     const path=g.path;
     const anchor=g.draft[1],offer=Gems.slabOptions(g,anchor).find(o=>o.patternIndex===patternIndex);
@@ -292,8 +292,9 @@ test('Matching specials retain the highest unlocked stage regardless of the anch
 });
 
 test('All slate fusions retain both blockers, chosen location, kills, rank and unspent hand',()=>{
-  for(const [fusionIndex,{slab,needs}] of Forge.fusions.entries()){
-    for(const selected of [0,1])for(let i=1;i<=3;i++)for(let j=1;j<=3;j++){
+  for(const [fusionIndex,{slab,needs}] of Forge.fusions.concat(Forge.legacyFusions).entries()){
+    const max=Forge.slabs[slab].modern?1:3;
+    for(const selected of [0,1])for(let i=1;i<=max;i++)for(let j=1;j<=max;j++){
       const g=make();
       const main={x:2,y:4,slab:needs[selected],rank:i,cooldown:.3,kills:3};
       const other={x:3,y:4,slab:needs[1-selected],rank:j,cooldown:.8,kills:4};

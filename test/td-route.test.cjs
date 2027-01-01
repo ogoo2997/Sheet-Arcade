@@ -57,13 +57,28 @@ function audit(g){
   }
   return report;
 }
-test('All three 37 × 31 routes report steps separately from distinct and revisited cells',()=>{
-  assert.deepEqual([W,H,maps.length],[37,31,3]);
-  for(const [map,expected] of [[0,[116,114,3,1139]],[1,[120,118,3,1139]],[2,[148,145,4,1138]]]){
+test('All four 37 × 31 routes report steps separately from distinct and revisited cells',()=>{
+  assert.deepEqual([W,H,maps.length],[37,31,4]);
+  for(const [map,expected] of [[0,[116,114,3,1139]],[1,[120,118,3,1139]],[2,[148,145,4,1138]],[3,[127,124,4,1138]]]){
     const d=audit(TD.create(map));
     assert.deepEqual([d.ground,d.unique,d.revisited,d.open],expected);
     assert.equal(d.ground,d.air);
   }
+});
+test('The new loop crosses at the centre, keeps all seven checkpoints and reroutes both traversals',()=>{
+  assert.deepEqual(Route.order,[3,0,1,2]);
+  assert.deepEqual(Route.order.map(i=>maps[i].code),['R04','N01','C02','S03']);
+  const g=TD.create(Route.order[0]),m=maps[g.map];
+  assert.equal(m.stops.length,9);
+  assert.deepEqual(audit(g).legs.map(s=>s.ground),[24,8,15,16,21,12,12,19]);
+  const middle=([x,y])=>x===18&&y===15;
+  assert.equal(g.path.filter(middle).length,2);
+  assert(TD.place(g,18,15));
+  assert.equal(g.path.filter(middle).length,0);
+  assert.equal(audit(g).ground,131);
+  assert.deepEqual(audit(g).legs.map(s=>s.air),[24,8,15,16,21,12,12,19]);
+  assert(TD.undo(g));
+  assert.deepEqual(g.path,m.path);
 });
 test('A forced early exit crossing and repeated checkpoints do not skip route legs or leak early',()=>{
   const g=TD.create(0);
@@ -104,11 +119,11 @@ test('Seeded mixtures of towers, draft gems and rocks use shortest valid legs on
 });
 test('Each two-slate fusion preserves both blockers, the exact path and its detour after reload',()=>{
   assert(Forge.fusions.length);
-  for(let map=0;map<maps.length;map++)for(const recipe of Forge.fusions)for(const anchor of [0,1]){
+  for(let map=0;map<maps.length;map++)for(const recipe of Forge.fusions.concat(Forge.legacyFusions))for(const anchor of [0,1]){
     const g=TD.create(map);
     g.rocks=recipe.needs.map((slab,i)=>{
       const [x,y]=maps[map].path[i+1];
-      return {x,y,slab,rank:i+1,kills:i+2};
+      return {x,y,slab,rank:Forge.slabs[slab].modern?1:i+1,kills:i+2};
     });
     g.path=Route.find(g);
     const before=audit(g),path=structuredClone(g.path);
