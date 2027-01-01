@@ -4,15 +4,54 @@ document.documentElement.style.setProperty('--grid-y',TD.H);
 let reportScale=100,markedLeg=-1,legs=[],legCells=new Set(),lastMiniTime=-200;
 let lastViewWidth=0,lastViewHeight=0,scrollXRatio=.5,scrollYRatio=.5;
 let dragState=null,dragging=false,swallowClick=false,miniDrag=null;
+const stopLabel=i=>i===0?'入口':i===legs.length?'出口':two(i);
+const legText=i=>stopLabel(i)+' → '+stopLabel(i+1);
+function walkLabel(){
+ const preview=$('preview'),i=walk?walk.leg:markedLeg;
+ preview.disabled=active();
+ preview.title=active()?'暫停後可試走':'沿當前動線試走一次，不會放置或開始波次';
+ preview.setAttribute('aria-pressed',String(!!walk));
+ put('previewLabel',walk?'停止試走':'試走全程');
+ put('legLabel',i<0?'':legText(i)+'　'+(legs[i].length-1)+' 格');
+ $('legs').querySelector('.walking')?.classList.remove('walking');
+ if(walk)$('legs').children[i]?.classList.add('walking')
+}
+// Presentation only. Never tick combat, use the draw stream or save the cursor.
+function toggleWalk(){
+ if(active()||cover)return;
+ if(walk){
+  walk=null;renderGrid();formula();paint();return
+ }
+ if(zoom>100)zoomTo(100);
+ markedLeg=-1;
+ const path=currentPath();
+ walk={path,leg:0,step:0,start:0,speed:Math.max(12,(path.length-1)/16),hold:.2};
+ renderGrid();formula();paint()
+}
+function advanceWalk(elapsed){
+ if(!walk)return;
+ const w=walk,leg=legs[w.leg];
+ if(w.hold>0)w.hold-=elapsed;
+ else if(w.step>=w.path.length-1){
+  walk=null;renderGrid();formula();paint();return
+ }else if(w.step>=w.start+leg.length-1){
+  w.leg++;w.start=w.step;walkLabel()
+ }else{
+  const end=w.start+leg.length-1;
+  w.step=Math.min(end,w.step+w.speed*elapsed);
+  if(w.step===end)w.hold=.23
+ }
+ paint()
+}
 function updateNavigator(){
  const path=currentPath(),stops=TD.maps[g.map].stops;
  legs=Route.segments(g.map,path);legCells.clear();
- const names=stops.map((_,i)=>i===0?'入口':i===stops.length-1?'出口':two(i));
+ const names=stops.map((_,i)=>stopLabel(i));
  if(markedLeg>=legs.length||!opts.flow)markedLeg=-1;
  if(markedLeg>=0)for(const [x,y] of legs[markedLeg])legCells.add(key(x,y));
  set('legs',legs.map((seg,i)=>'<button title="檢視區段" data-action="leg:'+i+'" aria-pressed="'+(i===markedLeg)+'"><span>'+names[i]+'</span><i>→</i><span>'+names[i+1]+'</span><b>'+(seg.length-1)+'</b></button>').join(''));
  put('routeTitle',TD.air(waveView(),g)?'空運區段':'地面區段');
- put('mapDistance',path.length-1);
+ put('mapDistance',path.length-1);walkLabel();
  lastMiniTime=-200
 }
 function drawMini(){
@@ -28,13 +67,17 @@ function drawMini(){
   for(const [x,y] of path)c.lineTo((x+.5)*dx,(y+.5)*dy);
   c.stroke()
  }
- if(opts.flow){
+ if(opts.flow||walk){
   drawPath(currentPath(),TD.air(waveView(),g)?'#6297bd':'#84bfa3',7);
   if(markedLeg>=0&&legs[markedLeg])drawPath(legs[markedLeg],'#0a6545',9)
  }
  for(const p of g.rocks)dot(p.x,p.y,8,deep()||p.slab==null?'#a6b1ac':Forge.slabs[p.slab].color);
  for(const p of [...g.towers,...g.draft])dot(p.x,p.y,11,deep()?'#50665b':tints[p.type]);
- for(const [x,y] of TD.maps[g.map].stops)dot(x,y,14,'#155940');
+ const stops=TD.maps[g.map].stops;
+ stops.forEach(([x,y],i)=>dot(x,y,16,deep()?'#155940':!i?'#167553':i===stops.length-1?'#b95317':'#234562'));
+ if(walk){
+  const [x,y]=walk.path[Math.floor(walk.step)];dot(x,y,17,'#eb9220')
+ }
  for(const e of g.enemies)dot(e.x,e.y,12,'#bd6232');
  if(zoom>100){
   const x=mapScroll.scrollLeft*w/bw,y=mapScroll.scrollTop*h/bh,vw=mapScroll.clientWidth*w/bw,vh=mapScroll.clientHeight*h/bh;

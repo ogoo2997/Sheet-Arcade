@@ -4,12 +4,18 @@ const same=(p,x,y)=>p&&p.x===x&&p.y===y;
 function renderGrid(){
  const stops=TD.maps[g.map].stops,route=currentPath(),road=new Map();
  updateNavigator();
- for(let i=0;i<route.length-1;i++){
-  const [x,y]=route[i],[a,b]=route[i+1];
-  const k=key(x,y),angle=a>x?0:a<x?180:b>y?90:-90;
-  if(!road.has(k))road.set(k,{i,angles:new Set()});
-  if(i%4===0||i===1||i>0&&(route[i-1][0]!==a&&route[i-1][1]!==b))road.get(k).angles.add(angle)
+ const reentered=new Set(),showRoute=opts.flow||!!walk;
+ for(let i=0;i<route.length;i++){
+  const [x,y]=route[i],id=key(x,y);
+  if(road.has(id))reentered.add(id);
+  else road.set(id,{i})
  }
+ if(showRoute&&!deep()){
+  for(const mark of Route.guides(legs[markedLeg]||route,reentered)){
+   road.get(key(mark.x,mark.y)).angle=mark.angle
+  }
+ }
+ board.classList.toggle('singleLeg',markedLeg>=0);
  set('cols',arr(TD.W,i=>'<div>'+letter(i)+'</div>').join(''));
  set('rows',arr(TD.H,i=>'<span class="rn">'+(i+3)+'</span>').join(''));
  const flying=TD.air(waveView(),g);
@@ -20,8 +26,8 @@ function renderGrid(){
   let cl='tile',content='',desc='',styleText='';
   if(s>=0){
    cl+=' stop '+(s===0?'begin':s===stops.length-1?'end':'via');
-   desc=s===0?'入口':s===stops.length-1?'出口':'必經點 '+s;
-   content=s===0?'入':s===stops.length-1?'出':'<span>'+two(s)+'</span>'
+   desc=stopLabel(s)+'，點選查看 '+legText(Math.min(s,legs.length-1));
+   content=s===0?'入':s===stops.length-1?'出':'<span>'+(isPlay()?s:two(s))+'</span>'
   }else if(t&&t.type!=null){
    const draft=isDraft(t);
    cl+=draft?' sample':' made';if(t.mastery)cl+=' refined';if(t.evolved)cl+=' evolved';if(t.type>=8)cl+=' special';
@@ -34,10 +40,11 @@ function renderGrid(){
      (s.modern?'':'<i style="width:'+t.rank*30+'%"></i>')
   }else if(t){
    cl+=' stone';desc='原石';content=deep()?'0':isPlay()?'<svg viewBox="0 0 28 24" width="24" height="21"><path d="M1 16L5 7 15 2 23 7 27 16 22 21 5 21Z" fill="#879294"/><path fill="#bac2bf" d="M5 7 15 2 23 7 15 11Z"/><path fill="#a5b0ad" d="M1 16 5 7 15 11 9 17Z"/><path fill="#64737a" d="M9 17 26 15 22 21 5 21Z"/></svg>':'<span>封</span>'
-  }else if(seg&&opts.flow){
+  }else if(seg&&showRoute){
    cl+=' road';desc='輸送動線';
    if(deep())content=100+seg.i;
-   else if(!flying)content=Array.from(seg.angles).map(d=>'<span class="arrow" style="transform:rotate('+d+'deg)">'+icon('right',14)+'</span>').join('')
+   else if(seg.angle!=null)content='<span class="arrow" style="transform:rotate('+seg.angle+'deg)">'+icon('right',14)+'</span>';
+   else if(reentered.has(k)&&markedLeg<0)cl+=' crossing'
   }else{
    cl+=' free';desc='空白';if(deep())content=String((17*(k+1)+23*x*y+19)%94+4)
   }
@@ -67,7 +74,10 @@ function formula(){
    value=gemTitle(t)+'　｜　'+traitOf(t)+'　｜　'+word('處理量','傷害')+' '+f.damage+'　'+word('範圍','射程')+' '+fixed(f.range)+' 格　間隔 '+fixed(f.delay,3)+' 秒'
   }else if(t?.slab!=null)value=slabTitle(t)+'　｜　'+slabEffect(Forge.slabs[t.slab],t.rank,t);
   else if(t)value=word('封存格，點選可拆除。','石牆可以拆除。石板只能使用本波的五顆寶石製作。');
-  else if(stopAt(x,y)>=0)value='固定節點，必須保持暢通。';
+  else if(stopAt(x,y)>=0){
+   const i=Math.min(stopAt(x,y),legs.length-1);
+   value=legText(i)+'　'+(legs[i].length-1)+' 格　｜　點選切換區段，固定節點不可放置。'
+  }
   if(deep())value='=SUMIF(取樣清單!B:B,"'+coord(x,y)+'",取樣清單!F:F)'
  }
  if(document.activeElement!==$('addr'))$('addr').value=p?coord(p.x,p.y):'A1';
@@ -93,11 +103,11 @@ function rect(x,y,w,h,r,fill,stroke){
 }
 function rangePaint(){
  if(deep())return;
- if(opts.flow&&TD.air(waveView(),g)){
+ if((opts.flow||walk)&&TD.air(waveView(),g)){
   ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#438cc1';ctx.setLineDash([5,6]);ctx.globalAlpha=.7;
   let from=null,leg=-1;for(const [x,y] of TD.maps[g.map].stops){
    const traced=leg>=0&&leg===markedLeg;leg++;
-   ctx.lineWidth=traced?3.5:2;ctx.strokeStyle=traced?'#105e98':'#438cc1';ctx.globalAlpha=traced?1:.7;
+   ctx.lineWidth=traced?3.5:2;ctx.strokeStyle=traced?'#105e98':'#438cc1';ctx.globalAlpha=traced?.85:markedLeg>=0?.18:.45;
    if(from){const dx=X(x)-X(from[0]),dy=Y(y)-Y(from[1]);ctx.beginPath();ctx.moveTo(X(from[0])+Math.sign(dx)*cw/2,Y(from[1])+Math.sign(dy)*ch/2);ctx.lineTo(X(x)-Math.sign(dx)*cw/2,Y(y)-Math.sign(dy)*ch/2);ctx.stroke()}
    from=[x,y]
   }
@@ -120,9 +130,30 @@ function rangePaint(){
  ctx.restore()
 }
 
+function paintWalk(){
+ // Draw the moving end and a short trail along actual visited cells. In
+ // particular this follows the corners of a player-built detour.
+ const {path,step,leg}=walk,k=Math.floor(step),part=step-k;
+ const [x,y]=path[k],[a,b]=path[k+1]||path[k];
+ const px=X(x+(a-x)*part),py=Y(y+(b-y)*part),u=Math.min(cw,ch);
+ const color=TD.air(waveView(),g)?'#215cb9':'#007950';
+ ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+ ctx.beginPath();
+ for(const [x,y] of legs[leg])ctx.lineTo(X(x),Y(y));
+ ctx.lineWidth=Math.max(2,u*.22);ctx.strokeStyle=color+'58';ctx.stroke();
+ ctx.beginPath();
+ for(let j=Math.max(0,k-5);j<=k;j++)ctx.lineTo(X(path[j][0]),Y(path[j][1]));
+ ctx.lineTo(px,py);ctx.lineWidth=Math.max(2,u*.26);ctx.strokeStyle=color;ctx.stroke();
+ const atStop=part===0&&stopAt(x,y)>=0;
+ ctx.beginPath();ctx.arc(px,py,atStop?u*.62:u*.39,0,2*Math.PI);
+ ctx.lineWidth=atStop?2.4:1.7;ctx.strokeStyle=atStop?'#f0a025':'#fff';
+ if(!atStop){ctx.fillStyle='#e67d0b';ctx.fill()}
+ ctx.stroke();ctx.restore()
+}
 function paint(){
  if(cover)return;
  lastPaint=performance.now();if(lastPaint-lastMiniTime>85||!active())drawMini();ctx.clearRect(0,0,bw,bh);rangePaint();
+ if(walk)paintWalk();
  ctx.textBaseline='middle';ctx.textAlign='center';
  if(!deep())for(const e of effects){
   if(e.kind==='pulse'){

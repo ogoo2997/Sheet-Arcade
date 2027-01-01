@@ -25,15 +25,15 @@ function game(store=new Map()){
   const storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
   return boot(document,storage);
 }
-test('New and unused workbooks start on the loop, but map selection and active saves survive reload',()=>{
+test('New and unused workbooks start on the twin loop, but map selection and active saves survive reload',()=>{
   const store=new Map(),a=game(store);
-  assert.equal(a.g.map,3);
+  assert.equal(a.g.map,4);
   assert.deepEqual(a.g.towers.concat(a.g.draft,a.g.rocks),[]);
   a.save();
   const [key,value]=[...store][0],old=JSON.parse(value);
   old.current=0;old.sheets.length=old.best.length=3;
   store.set(key,JSON.stringify(old));
-  assert.equal(game(store).g.map,3);
+  assert.equal(game(store).g.map,4);
   const b=game(store);
   b.switchMap(1);
   assert.equal(game(store).g.map,1);
@@ -48,7 +48,7 @@ test('New and unused workbooks start on the loop, but map selection and active s
   const d=game(store);
   assert.equal(d.g.map,3);assert.equal(d.g.path.length,132);
   d.switchMap(2);assert.deepEqual(d.g.draft,old.sheets[2].draft);
-  assert.equal(JSON.parse(store.get(key)).best.length,4);
+  assert.equal(JSON.parse(store.get(key)).best.length,5);
 });
 const gem=(x,type,level=1)=>({x,y:0,type,level,target:0,kills:0,cooldown:0});
 test('Localized names resolve existing type IDs without changing work mode labels or adding a second suffix',()=>{

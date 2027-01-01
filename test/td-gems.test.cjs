@@ -43,7 +43,7 @@ const routeTest=g=>{
 };
 test('Every layout starts empty and rejects reserved, duplicate and out-of-bounds placements',()=>{
   assert.deepEqual([W,H],[37,31]);
-  assert.equal(Route.maps.length,4);
+  assert.equal(Route.maps.length,5);
   Route.maps.forEach(({stops,path},m)=>{
     const g=make(m);
     assert.equal(g.towers.length+g.rocks.length+g.draft.length,0);

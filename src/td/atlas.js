@@ -90,21 +90,44 @@ function routePage(){
  const info=Route.inspect(g),m=TD.maps[g.map];
  if(!info.valid)return '<p class="labHint">目前的路徑無法通過全部節點，請重新檢查地圖。</p>';
  const unit=12,dx=TD.W*unit,dy=TD.H*unit,c=n=>n*unit+unit/2;
- const marker=i=>i===0?'起':i===m.stops.length-1?'終':String(i);
+ const last=m.stops.length-1,marker=i=>i===0?'入':i===last?'出':String(i);
+ const pinColor=i=>i===0?'#167553':i===last?'#b95317':'#234562';
  const cells=(list,color)=>list.map(t=>'<rect x="'+(c(t.x)-5)+'" y="'+(c(t.y)-5)+'" width="10" height="10" rx="1" fill="'+color+'"/>').join('');
  const line=(path,attrs)=>'<polyline points="'+path.map(([x,y])=>c(x)+','+c(y)).join(' ')+'" fill="none" stroke-linejoin="round" '+attrs+'/>';
- const pins=m.stops.map(([x,y],i)=>'<g transform="translate('+c(x)+' '+c(y)+')"><circle r="8" fill="'+(i===0?'#166947':i===m.stops.length-1?'#aa5122':'#263f47')+'" stroke="white"/><text y="3.5" font-size="10" font-weight="bold" text-anchor="middle" fill="white">'+marker(i)+'</text></g>').join('');
- const diagram='<svg class="routeDiagram" role="img" aria-label="'+m.name+'　'+(m.stops.length-2)+' 個中繼點" viewBox="-4 -4 '+(dx+8)+' '+(dy+8)+'">'+
+ const ground=routeLayer!=='air',air=routeLayer!=='ground';
+ // Keep the overlay unambiguous where the two routes cross, diverge or
+ // run in opposite directions. A shared straight stretch needs only one arrow.
+ const blocked=new Set(),heading=new Map();
+ const reserve=(x,y,pin=false)=>{
+  for(let j=y-1;j<=y+1;j++)for(let i=x-1;i<=x+1;i++)
+   if((pin||i===x||j===y)&&i>=0&&i<TD.W&&j>=0&&j<TD.H)blocked.add(key(i,j))
+ };
+ for(const [x,y] of m.stops)reserve(x,y,true);
+ if(ground&&air)for(const path of [g.path,m.path]){
+  for(let i=1;i<path.length-1;i++){
+   const k=key(...path[i]),dir=key(...path[i+1])-key(...path[i-1]);
+   if(heading.has(k)&&heading.get(k)!==dir)blocked.add(k);
+   heading.set(k,dir)
+  }
+ }
+ const arrows=(path,layer)=>Route.guides(path).map(({x,y,angle})=>{
+  if(blocked.has(key(x,y)))return '';
+  reserve(x,y);
+  return '<path class="routeArrow '+layer+'" transform="translate('+c(x)+' '+c(y)+') rotate('+angle+')" d="M-4 -5L5 0L-4 5L-2 0Z"/>'
+ }).join('');
+ const pins=m.stops.map(([x,y],i)=>'<g transform="translate('+c(x)+' '+c(y)+')"><circle r="9" fill="'+pinColor(i)+'" stroke="white" stroke-width="1.5"/><text y="3.8" font-size="11" font-weight="bold" text-anchor="middle" fill="white">'+marker(i)+'</text></g>').join('');
+ const diagram='<svg class="routeDiagram" role="img" aria-label="'+m.name+'　'+(last-1)+' 個中繼點，入口 '+coord(...m.stops[0])+'，出口 '+coord(...m.stops[last])+'" viewBox="-5 -5 '+(dx+10)+' '+(dy+10)+'">'+
   '<defs><pattern id="atlasGrid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12V0H12" fill="none" stroke="#d2ded9" stroke-width="1"/></pattern></defs>'+
   '<rect width="'+dx+'" height="'+dy+'" fill="url(#atlasGrid)" stroke="#d2ded9"/>'+
   cells(g.rocks,'#9daaa6')+cells(g.towers,'#385460')+cells(g.draft,'#d79339')+
-  (routeLayer!=='air'?line(g.path,'stroke="#228560" stroke-width="5"'):'')+
-  (routeLayer!=='ground'?line(m.path,'stroke="#326ddd" stroke-width="2.5" stroke-dasharray="6 4"'):'')+pins+'</svg>';
+  (ground?line(g.path,'stroke="#228560" stroke-width="5"'):'')+
+  (air?line(m.path,'stroke="#326ddd" stroke-width="'+(ground?2.5:3.5)+'" stroke-dasharray="6 4"'):'')+
+  (ground?arrows(g.path,'ground'):'')+(air?arrows(m.path,'air'):'')+pins+'</svg>';
  const controls=[['both','疊合'],['ground','地面'],['air',word('空運','飛行')]].map(([id,label])=>atlasTab('lab:route:'+id,label,routeLayer===id)).join('');
  const table='<div class="routeTable"><div><b>區段</b><b>地面</b><b>'+word('空運','飛行')+'</b></div>'+info.legs.map((s,i)=>
   btn('lab:leg:'+i,'','<span>'+marker(s.from)+' → '+marker(s.to)+'</span><span>'+s.ground+'</span><span>'+s.air+'</span>','','title="'+coord(...m.stops[s.from])+' → '+coord(...m.stops[s.to])+'"')).join('')+
   '<div><b>總步數</b><b>'+info.ground+'</b><b>'+info.air+'</b></div></div>';
  return '<div class="atlasTabs">'+controls+'<strong>'+TD.W+' × '+TD.H+'　·　中繼 '+(m.stops.length-2)+'　·　全線暢通</strong></div>'+
-  '<div class="routePanel"><div>'+diagram+'<div class="routeKey"><span>地面實線</span><span>'+word('空運','飛行')+'虛線</span><span>占用 '+info.blocked+' 格</span><span>重走 '+info.revisited+' 步</span></div></div><div>'+
-  table+'<p class="labHint">點選區段，回到主圖查看本'+word('批','波')+'的'+(TD.air(waveView(),g)?word('空運','飛行'):'地面')+'動線。</p></div></div>'
+  '<div class="routePanel"><div>'+diagram+'<div class="routeKey">'+(ground?'<span class="ground">地面實線</span>':'')+(air?'<span class="air">'+word('空運','飛行')+'虛線</span>':'')+'<span>占用 '+info.blocked+' 格</span>'+(ground?'<span>重走 '+info.revisited+' 步</span>':'')+'</div></div><div>'+
+  table+'<p class="labHint">從 <b class="routeStart">'+coord(...m.stops[0])+'</b> 入場，依序通過 1 至 '+(last-1)+'，由 <b class="routeEnd">'+coord(...m.stops[last])+'</b> 離場。點區段可回主圖查看本'+word('批','波')+'的'+(TD.air(waveView(),g)?word('空運','飛行'):'地面')+'動線。</p></div></div>'
 }

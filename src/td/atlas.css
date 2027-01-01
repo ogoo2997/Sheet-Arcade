@@ -27,15 +27,22 @@ body:not([data-mode=num]) .tile.evolved{outline:1px solid #ca8b24;outline-offset
 .skillBase,.skillNext{display:grid;grid-template-columns:minmax(140px,25%) 1fr;align-items:center;gap:12px}
 .skillNext{color:#815411;margin-top:7px;padding-top:7px;border-top:1px dashed #e7dfcb}
 .skillNext b{color:#815411}
-.routePanel{display:grid;grid-template-columns:1.75fr 1fr;gap:19px}
+.routePanel{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:19px}
 .routeDiagram{width:100%;display:block}
+.routeArrow{fill:#10553c;stroke:#fff;stroke-width:1.25;stroke-linejoin:round}
+.routeArrow.air{fill:#1e49a3}
+.routeStart{color:#167553}
+.routeEnd{color:#b95317}
 .routeKey{padding-top:9px;color:#617169;font-size:12px;justify-content:space-around}
-.routeKey span:nth-child(1){color:#157548;border-bottom:3px solid #228560}
-.routeKey span:nth-child(2){color:#214bac;border-bottom:2px dashed #326ddd}
+.routeKey .ground{color:#157548;border-bottom:3px solid #228560}
+.routeKey .air{color:#214bac;border-bottom:2px dashed #326ddd}
 .routeTable{font-variant-numeric:tabular-nums}
-.routeTable>div,.routeTable>button{display:grid;grid-template-columns:1.2fr 1fr 1fr;width:100%;text-align:center;padding:9px 2px;font-size:13px;border:0;border-radius:0;border-bottom:1px solid #e0e7e3}
+.routeTable>div,.routeTable>button{display:grid;grid-template-columns:1.2fr 1fr 1fr;width:100%;text-align:center;padding:8px 2px;font-size:13px;border:0;border-radius:0;border-bottom:1px solid #e0e7e3}
 .routeTable>div{color:#16573f;background:#ecf4ee}
-.routeTable button:hover{background:#e4f4eb}
+.routeTable button:is(:hover,:focus-visible){background:#e4f4eb}
+.routeTable button span:first-child{color:#234562;font-weight:600}
+.routeTable button:first-of-type span:first-child{color:#167553}
+.routeTable button:last-of-type span:first-child{color:#b95317}
 .routeTable b:last-child{color:#2258af}
 @media(max-width:760px){
  .labHeader button{padding:9px 4px}

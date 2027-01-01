@@ -35,10 +35,10 @@ test('No placements on any difficulty or map, no auto start, no repeated payout'
  }
 });
 test('On every expanded map, the first unblocked regular delivery takes 27–43 seconds at 1×',()=>{
- assert.equal(TD.maps.length,4);
+ assert.equal(TD.maps.length,5);
  for(let map=0;map<TD.maps.length;map++){
   const g=TD.create(map,1,101);
-  assert.equal(g.path.length-1,[116,120,148,127][map]);
+  assert.equal(g.path.length-1,[116,120,148,127,120][map]);
   g.phase='ready';assert(TD.start(g));
   let ticks=0;
   while(!g.leaks&&ticks<44*60){TD.step(g,1/60);ticks++}

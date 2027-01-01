@@ -60,6 +60,7 @@ function doAction(a){
   case 'plus':return zoomTo(cover?reportScale+5:zoom+25);
   case 'detail':return zoomTo(zoom<175?175:zoom+25);
   case 'leg':return goLeg(n);
+  case 'preview':return toggleWalk();
   case 'expand':return expandView();
   case 'toggleNav':return toggleNav();
   case 'minus':return zoomTo(cover?reportScale-5:zoom-25);

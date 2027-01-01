@@ -1,12 +1,14 @@
 const Route=(()=>{
  const W=37,H=31,N=W*H;
  // Sheet IDs in saved workbooks stay stable even when the picker is reordered.
- const order=[3,0,1,2];
+ const order=[4,3,0,1,2];
  const maps=[
   {name:'北區物流中心',code:'N01',stops:[[0,14],[28,14],[28,24],[9,24],[9,6],[19,6],[19,20],[36,20]]},
   {name:'中區轉運站',code:'C02',stops:[[18,0],[18,24],[5,24],[5,8],[31,8],[31,19],[12,19],[12,30]]},
   {name:'南區保稅倉',code:'S03',stops:[[0,20],[30,20],[30,5],[12,5],[12,26],[24,26],[24,11],[6,11],[6,30]]},
-  {name:'環線轉運區',code:'R04',stops:[[0,15],[24,15],[24,7],[9,7],[9,23],[30,23],[30,11],[18,11],[18,30]]}
+  {name:'環線轉運區',code:'R04',stops:[[0,15],[24,15],[24,7],[9,7],[9,23],[30,23],[30,11],[18,11],[18,30]]},
+  // Two crossings frame an open centre. Keep all older sheets on their original indices.
+  {name:'雙環集散站',code:'D05',stops:[[0,4],[22,4],[22,19],[5,19],[5,26],[14,26],[14,11],[30,11],[30,30]]}
  ];
  const key=(x,y)=>y*W+x;
  const inside=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<W&&y<H;
@@ -73,6 +75,25 @@ const Route=(()=>{
   }
   return start===path.length-1?result:[]
  }
+ // Arrows belong to a traversal, not just a cell. Leave crossings clear,
+ // then mark both sides. A single selected leg resolves the ambiguity.
+ function guides(path,force=new Set()){
+  if(path.length<3)return [];
+  const counts=new Uint16Array(N),ids=path.map(([x,y])=>key(x,y));
+  for(const id of ids)counts[id]++;
+  const arrows=[];
+  let last=-10;
+  for(let i=1;i<path.length-1;i++){
+   if(counts[ids[i]]>1)continue;
+   const [x,y]=path[i],[a,b]=path[i+1],turn=ids[i+1]-ids[i]!==ids[i]-ids[i-1];
+   const boundary=force.has(ids[i])||i===1||i===path.length-2||counts[ids[i+1]]>1||counts[ids[i-1]]>1;
+   if(!turn&&!boundary&&(i-last<4||i+3>=path.length||counts[ids[i+2]]>1))continue;
+   if(i===last+1&&!turn&&!force.has(ids[i])&&ids[i+1]-ids[i]===ids[i]-ids[i-1])continue;
+   arrows.push({x,y,angle:a>x?0:a<x?180:b>y?90:-90,index:i});
+   last=i
+  }
+  return arrows
+ }
  function inspect(g){
   const report={valid:false,ground:0,air:0,unique:0,revisited:0,blocked:0,open:0,legs:[]};
   const m=maps[g?.map];
@@ -99,5 +120,5 @@ const Route=(()=>{
    path.every(([x,y],i)=>g.path[i]?.[0]===x&&g.path[i]?.[1]===y));
   return report
  }
- return {W,H,maps,order,find,segments,inspect}
+ return {W,H,maps,order,find,segments,guides,inspect}
 })();

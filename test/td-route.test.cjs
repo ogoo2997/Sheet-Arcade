@@ -57,18 +57,18 @@ function audit(g){
   }
   return report;
 }
-test('All four 37 × 31 routes report steps separately from distinct and revisited cells',()=>{
-  assert.deepEqual([W,H,maps.length],[37,31,4]);
-  for(const [map,expected] of [[0,[116,114,3,1139]],[1,[120,118,3,1139]],[2,[148,145,4,1138]],[3,[127,124,4,1138]]]){
+test('All five 37 × 31 routes report steps separately from distinct and revisited cells',()=>{
+  assert.deepEqual([W,H,maps.length],[37,31,5]);
+  for(const [map,expected] of [[0,[116,114,3,1139]],[1,[120,118,3,1139]],[2,[148,145,4,1138]],[3,[127,124,4,1138]],[4,[120,119,2,1138]]]){
     const d=audit(TD.create(map));
     assert.deepEqual([d.ground,d.unique,d.revisited,d.open],expected);
     assert.equal(d.ground,d.air);
   }
 });
-test('The new loop crosses at the centre, keeps all seven checkpoints and reroutes both traversals',()=>{
-  assert.deepEqual(Route.order,[3,0,1,2]);
-  assert.deepEqual(Route.order.map(i=>maps[i].code),['R04','N01','C02','S03']);
-  const g=TD.create(Route.order[0]),m=maps[g.map];
+test('R04 crosses at the centre, keeps all seven checkpoints and reroutes both traversals',()=>{
+  assert.deepEqual(Route.order,[4,3,0,1,2]);
+  assert.deepEqual(Route.order.map(i=>maps[i].code),['D05','R04','N01','C02','S03']);
+  const g=TD.create(3),m=maps[g.map];
   assert.equal(m.stops.length,9);
   assert.deepEqual(audit(g).legs.map(s=>s.ground),[24,8,15,16,21,12,12,19]);
   const middle=([x,y])=>x===18&&y===15;

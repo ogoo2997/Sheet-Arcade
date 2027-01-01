@@ -31,7 +31,7 @@ function loadBook(){
       }
     });
     if(Array.isArray(v.best))book.best=book.sheets.map((_,i)=>Number(v.best[i])||0);
-    // Only redirect untouched three-sheet workbooks. Once the new sheet
+    // Only redirect untouched older workbooks. Once the new sheet
     // exists, even an explicitly selected blank sheet remains selected.
     const used=book.sheets.some((s,i)=>book.best[i]||s.wave||s.draft.length||s.draws.length||
       s.towers.length||s.rocks.length||s.quality||s.watch||s.goals?.length||s.difficulty!==1);
@@ -46,6 +46,7 @@ function loadBook(){
 }
 const book=loadBook(),opts=book.settings,dialog=$('dialog');
 let g=book.sheets[book.current],paused=g.phase==='running',cover=false,tab='常用',style=opts.style,selection=null,hover=null,focusCell=null,effects=[],zoom=100;
+let walk=null;
 let toastId,saved=null,dirty=false,lastWrite=0,lag=0,lastFrame=0,meterTime=0;
 let sleeping=true,frameId=null;
 function validSheet(z){
@@ -110,7 +111,8 @@ function cellClick(x,y){
  if(g.phase==='lost'||g.phase==='win')return resultBox();
  const t=anyAt(x,y);
  if(t){if(t===selection){resetPointer();refresh(false)}else inspect(t);return}
- if(stopAt(x,y)>=0)return toast('出入口與必經點不可占用。');
+ const stop=stopAt(x,y);
+ if(stop>=0)return goLeg(Math.min(stop,TD.maps[g.map].stops.length-2));
  if(g.phase!=='build'){
   resetPointer();refresh(false);
   if(g.phase==='pick')toast(word('請選取一筆樣品保留、合成或加工。','請選擇保留、合成或製作石板。'));
@@ -212,6 +214,7 @@ function toggleCover(to=!cover){
  refresh()
 }
 function refresh(store=true){
+ walk=null;
  document.body.dataset.mode=cover?'report':['lite','num','td'][style];
  if(!cover){cleanGoals();if(g.watch&&!craftSpec(g.watch))delete g.watch}
  if(store)save();
@@ -236,6 +239,7 @@ function frame(now){
     }
     if(now-meterTime>90){meters();updateSide();meterTime=now}
    }
+   if(walk)advanceWalk(elapsed);
    if(effects.length||active()){
     for(const e of effects)e.age+=elapsed;
     effects=effects.filter(e=>e.age<e.duration);
